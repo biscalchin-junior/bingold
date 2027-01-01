@@ -16,10 +16,19 @@
   .grid button.on { background: #f59e0b; box-shadow: inset 0 0 0 4px #92400e; }
   .grid .free { background: #10b981; color: #052e16; font-size: 0.8rem; }
   p { color: #cbd5e1; font-size: 0.9rem; }
+  .bingo { width: 100%; margin-top: 10px; padding: 14px; border: 0; border-radius: 14px; background: #dc2626; color: #fff; font: 800 1.6rem system-ui, sans-serif; touch-action: manipulation; }
+  .bingo:disabled { opacity: 0.6; }
+  .answer { min-height: 1.4em; font-weight: 700; color: #fbbf24; }
+  .answer.won { color: #34d399; font-size: 1.3rem; }
+  .shapes { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: flex-end; margin-bottom: 12px; font-size: 0.85rem; font-weight: 700; }
+  .shape { display: grid; grid-template-columns: repeat(5, 12px); gap: 2px; margin: 4px auto 0; }
+  .shape i { height: 12px; border-radius: 3px; background: #334155; }
+  .shape i.on { background: #f59e0b; }
 </style>
 </head>
 <body>
 <h1 id="title">Cartela do Bingold</h1>
+<div id="shapes" class="shapes"></div>
 <div id="cards"></div>
 <p id="help"></p>
 <script>
@@ -49,13 +58,67 @@ function saveMarks(code, marks) {
   try { localStorage.setItem('bingold_marks_' + code, JSON.stringify([...marks])); } catch { /* modo privado */ }
 }
 
+const SHAPE_NAMES = {
+  row: 'Qualquer linha', column: 'Qualquer coluna', diagonal: 'Diagonal', x: 'X', corners: 'Quatro cantos',
+  frame: 'Moldura', l: 'L', t: 'T', full: 'Cartela cheia', custom: 'Este desenho',
+};
+
+// Mostra o que precisa fechar para ganhar
+function renderShapes(packed) {
+  const box = document.getElementById('shapes');
+  box.textContent = '';
+  if (!packed) return;
+  box.append('Vale:');
+  for (const item of packed.split('.')) {
+    const [id, bits] = item.split(':');
+    const shape = document.createElement('div');
+    shape.append(SHAPE_NAMES[id] || id);
+    if (bits) {
+      const grid = document.createElement('div');
+      grid.className = 'shape';
+      for (const bit of bits) {
+        const cell = document.createElement('i');
+        if (bit === '1') cell.className = 'on';
+        grid.append(cell);
+      }
+      shape.append(grid);
+    }
+    box.append(shape);
+  }
+}
+
+// Quem confere é o computador do sorteio
+async function shout(code, button, answer) {
+  button.disabled = true;
+  answer.className = 'answer';
+  answer.textContent = 'Conferindo…';
+  try {
+    const res = await fetch('/bingo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
+    });
+    const data = await res.json();
+    if (data.kind === 'won') answer.className = 'answer won';
+    answer.textContent = data.message;
+  } catch {
+    answer.textContent = 'Não chegou. Grite o bingo e diga o código!';
+  }
+  button.disabled = false;
+}
+
 function render() {
   const title = document.getElementById('title');
   const list = document.getElementById('cards');
   const help = document.getElementById('help');
   const parts = location.hash.slice(1).split('~');
   list.textContent = '';
-  if (parts[0] !== '1' || parts.length < 4) {
+  // Versão 2 do link traz também os desenhos que valem
+  const version = parts[0];
+  const first = version === '2' ? 4 : 3;
+  renderShapes(version === '2' ? parts[3] : '');
+  if ((version !== '1' && version !== '2') || parts.length <= first) {
     title.textContent = '✅ Conexão funcionando!';
     help.textContent = 'Peça o QR code ou o link da sua cartela a quem está sorteando.';
     return;
@@ -63,9 +126,9 @@ function render() {
   let name = '';
   try { name = decodeURIComponent(parts[2]); } catch { /* nome ilegível */ }
   title.textContent = (name ? name + ' · ' : '') + 'Rodada ' + parts[1];
-  help.textContent = 'Toque no número para marcar; toque de novo para desmarcar. Deixe esta página aberta. Fechou linha, coluna ou a cartela? Grite e diga o código.';
+  help.textContent = 'Toque no número para marcar; toque de novo para desmarcar. Deixe esta página aberta. Fechou o desenho? Toque em BINGO!';
 
-  for (const packed of parts.slice(3)) {
+  for (const packed of parts.slice(first)) {
     const code = packed.slice(0, 4);
     const numbers = (packed.slice(4).match(/../g) || []).map((t) => parseInt(t, 36));
     const marks = loadMarks(code);
@@ -97,7 +160,14 @@ function render() {
       };
       grid.append(button);
     }
-    section.append(head, grid);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'bingo';
+    button.textContent = 'BINGO!';
+    const answer = document.createElement('p');
+    answer.className = 'answer';
+    button.onclick = () => shout(code, button, answer);
+    section.append(head, grid, button, answer);
     list.append(section);
   }
 }

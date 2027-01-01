@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createCardServerController } from './server/cardServer';
+import { createClaimBroker } from './server/claimBroker';
 
 const ORT_FILES = ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
 
@@ -209,7 +210,17 @@ function bingoldBackendPlugin(): Plugin {
 
   /** Liga o servidor das cartelas junto com o bingo e informa o endereço à tela (só em 127.0.0.1). */
   const attachCardServer = (server: Pick<ViteDevServer, 'httpServer' | 'middlewares'> | PreviewServer) => {
-    const cards = createCardServerController();
+    const claims = createClaimBroker();
+    const cards = createCardServerController(claims.ask);
+    server.middlewares.use('/api/bingo-avisos', claims.connect);
+    server.middlewares.use('/api/bingo-resposta', async (req, res) => {
+      if (req.method === 'POST' && req.headers['content-type']?.includes('application/json')) {
+        const body = await readJsonBody(req);
+        claims.answer(String(body.id), { kind: String(body.kind), message: String(body.message) });
+      }
+      res.statusCode = 204;
+      res.end();
+    });
     server.httpServer?.once('listening', () => void cards.ensure());
     server.httpServer?.once('close', cards.close);
     server.middlewares.use('/api/cartelas-rede', async (_req, res) => {

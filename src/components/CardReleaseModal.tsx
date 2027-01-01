@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Smartphone, X } from 'lucide-react';
 import qrcode from 'qrcode-generator';
-import { cardLink, createRelease, MAX_CARDS_PER_RELEASE, type DigitalCard } from '../engine/Cards';
+import { cardLink, createRelease, EMPTY_CELL, FREE_CELL, MAX_CARDS_PER_RELEASE, type DigitalCard } from '../engine/Cards';
+import {
+  gridFor,
+  packPatterns,
+  PATTERN_NAMES,
+  patternAlternatives,
+  PRESET_PATTERNS,
+  type PatternChoice,
+  type PatternId,
+} from '../engine/WinPatterns';
 import type { BingoConfig } from '../engine/types';
 
 interface CardReleaseModalProps {
@@ -11,6 +20,10 @@ interface CardReleaseModalProps {
   round: number;
   cards: DigitalCard[];
   onAddCards: (cards: DigitalCard[]) => void;
+  choices: PatternChoice[];
+  onChangeChoices: (choices: PatternChoice[]) => void;
+  /** Já saiu bola: o desenho não muda mais nesta rodada. */
+  started: boolean;
 }
 
 interface Network {
@@ -37,6 +50,9 @@ export const CardReleaseModal: React.FC<CardReleaseModalProps> = ({
   round,
   cards,
   onAddCards,
+  choices,
+  onChangeChoices,
+  started,
 }) => {
   const [network, setNetwork] = useState<Network | null>(null);
   const [name, setName] = useState('');
@@ -59,7 +75,39 @@ export const CardReleaseModal: React.FC<CardReleaseModalProps> = ({
   const current = releases(cards.filter((c) => c.round === round));
   const previous = releases(cards.filter((c) => c.round === round - 1));
   const shown = current.find((group) => group[0].releaseId === shownId) ?? null;
-  const link = shown && network?.url ? cardLink(network.url, shown) : null;
+  const link =
+    shown && network?.url
+      ? cardLink(network.url, shown, packPatterns(choices, shown[0].numbers.length))
+      : null;
+
+  const grid = gridFor(Math.min(config.cardNumbersCount, config.maxNumber - config.minNumber + 1));
+  const locked = started && current.length > 0;
+  const fits = (choice: PatternChoice) => patternAlternatives(choice, grid).length > 0;
+  const chosen = (id: PatternId) => choices.find((c) => c.id === id);
+  const custom = chosen('custom');
+  const hasPattern = choices.some(fits);
+
+  const toggle = (id: PatternId) =>
+    onChangeChoices(chosen(id) ? choices.filter((c) => c.id !== id) : [...choices, { id, cells: [] }]);
+
+  const toggleCell = (index: number) => {
+    const cells = custom?.cells ?? [];
+    const next = cells.includes(index) ? cells.filter((i) => i !== index) : [...cells, index];
+    onChangeChoices(choices.map((c) => (c.id === 'custom' ? { id: 'custom', cells: next } : c)));
+  };
+
+  const pill = (id: PatternId) => (
+    <button
+      key={id}
+      type="button"
+      className={`character-pill ${chosen(id) ? 'is-active' : ''}`}
+      aria-pressed={Boolean(chosen(id))}
+      disabled={locked}
+      onClick={() => toggle(id)}
+    >
+      {PATTERN_NAMES[id]}
+    </button>
+  );
 
   const release = (owner: string, count: number, existing: DigitalCard[]) =>
     createRelease({
@@ -123,6 +171,44 @@ export const CardReleaseModal: React.FC<CardReleaseModalProps> = ({
             </ol>
           </details>
 
+          <span className="field-label">
+            O que vale nesta rodada {locked && '(travado depois da primeira bola)'}
+          </span>
+          <div className="character-pills-grid" role="group" aria-label="Desenhos que ganham">
+            {PRESET_PATTERNS.filter((id) => fits({ id })).map(pill)}
+            {pill('custom')}
+          </div>
+
+          {custom && (
+            <>
+              <span className="config-help">Toque nas casas do seu desenho:</span>
+              <div className="card-preview">
+                {grid.map((value, i) =>
+                  value === EMPTY_CELL ? (
+                    <span key={i} />
+                  ) : (
+                    <button
+                      key={i}
+                      type="button"
+                      className={`shape-cell ${custom.cells?.includes(i) ? 'is-on' : ''}`}
+                      aria-pressed={custom.cells?.includes(i)}
+                      aria-label={`Casa ${i + 1}`}
+                      disabled={locked}
+                      onClick={() => toggleCell(i)}
+                    >
+                      {value === FREE_CELL ? '★' : ''}
+                    </button>
+                  )
+                )}
+              </div>
+            </>
+          )}
+
+          {!hasPattern && <div className="neural-error-note">Escolha pelo menos um desenho.</div>}
+          {current.length > 0 && !locked && (
+            <p className="config-help">Se mudar o desenho agora, mostre o QR de novo para quem já pegou a cartela.</p>
+          )}
+
           <label className="form-field">
             <span>Nome (opcional)</span>
             <input type="text" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} />
@@ -143,7 +229,7 @@ export const CardReleaseModal: React.FC<CardReleaseModalProps> = ({
             ))}
           </div>
 
-          <button type="button" className="btn btn-primary" disabled={!network?.url} onClick={handleCreate}>
+          <button type="button" className="btn btn-primary" disabled={!network?.url || !hasPattern} onClick={handleCreate}>
             Liberar cartelas
           </button>
 

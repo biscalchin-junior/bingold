@@ -2,6 +2,7 @@ export * from './types';
 export * from './presets';
 export * from './BingoEngine';
 export * from './Cards';
+export * from './WinPatterns';
 export * from './PiperNeuralEngine';
 export * from './FishAudioEngine';
 export * from './FishVoiceOptions';

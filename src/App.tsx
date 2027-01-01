@@ -55,6 +55,8 @@ import { SettingsPanel, type SettingsSection } from './components/SettingsPanel'
 import { CardCheckerModal } from './components/CardCheckerModal';
 import { CardReleaseModal } from './components/CardReleaseModal';
 import { cardsAfterNewRound, loadCards, saveCards, type DigitalCard } from './engine/Cards';
+import { claimCard, loadCardRules, saveCardRules, type CardRules, type ClaimOutcome } from './engine/WinPatterns';
+import { useBingoClaims } from './hooks/useBingoClaims';
 import { VoiceRecorderModal } from './components/VoiceRecorderModal';
 
 const THEME_STORAGE_KEY = 'bingold_theme_v1';
@@ -146,10 +148,52 @@ export function App() {
   const [isCardsOpen, setIsCardsOpen] = useState(false);
   const [digitalCards, setDigitalCards] = useState<DigitalCard[]>(() => loadCards());
   useEffect(() => saveCards(digitalCards), [digitalCards]);
-  /** Depois de começar uma rodada, descarta as cartelas que não valem mais. */
-  const pruneCards = useCallback((previousRound: number) => {
-    const round = engineRef.current!.getState().roundNumber;
-    if (round !== previousRound) setDigitalCards((all) => cardsAfterNewRound(all, round));
+  const cardsRef = useRef(digitalCards);
+  cardsRef.current = digitalCards;
+  const [cardRules, setCardRules] = useState<CardRules>(() => loadCardRules());
+  const cardRulesRef = useRef(cardRules);
+  cardRulesRef.current = cardRules;
+  useEffect(() => saveCardRules(cardRules), [cardRules]);
+  /** Quem avisou bingo pelo celular: enquanto houver alguém, o sorteio fica travado. */
+  const [winners, setWinners] = useState<string[]>([]);
+  const lockedRef = useRef(false);
+  lockedRef.current = winners.length > 0;
+  const releaseLock = useCallback(() => {
+    lockedRef.current = false;
+    setWinners([]);
+  }, []);
+  /** Depois de começar uma rodada, descarta as cartelas e os prêmios que não valem mais. */
+  const pruneCards = useCallback(
+    (previousRound: number) => {
+      const round = engineRef.current!.getState().roundNumber;
+      releaseLock();
+      if (round === previousRound) return;
+      setDigitalCards((all) => cardsAfterNewRound(all, round));
+      setCardRules((rules) => ({
+        ...rules,
+        prizes: rules.prizes[round - 1] ? { [round - 1]: rules.prizes[round - 1] } : {},
+      }));
+    },
+    [releaseLock]
+  );
+  /** Confere um código (do celular ou digitado) e registra o prêmio. */
+  const claimCode = useCallback((code: string): ClaimOutcome => {
+    const state = engineRef.current!.getState();
+    const rules = cardRulesRef.current;
+    const outcome = claimCard(code, {
+      cards: cardsRef.current,
+      round: state.roundNumber,
+      min: state.config.minNumber,
+      max: state.config.maxNumber,
+      drawn: state.drawnBalls.map((b) => b.number),
+      choices: rules.choices,
+      prizes: rules.prizes[state.roundNumber] ?? {},
+    });
+    if (outcome.kind === 'won') {
+      cardRulesRef.current = { ...rules, prizes: { ...rules.prizes, [state.roundNumber]: outcome.prizes } };
+      setCardRules(cardRulesRef.current);
+    }
+    return outcome;
   }, []);
   const [characterModalFocus, setCharacterModalFocus] = useState<CharacterVoiceId>('mickey');
   const [confirmNewRound, setConfirmNewRound] = useState(false);
@@ -307,7 +351,7 @@ export function App() {
   // AÇÃO PRINCIPAL: SORTEAR BOLINHA
   const handleDrawBall = useCallback(() => {
     const engine = engineRef.current!;
-    if (isSpinning || engine.isFinished()) return;
+    if (lockedRef.current || isSpinning || engine.isFinished()) return;
 
     if (repeatControllerRef.current!.getSnapshot().status !== 'idle') {
       stopRepeatAll();
@@ -436,6 +480,22 @@ export function App() {
 
   useFitScreen(isFullscreen, `${uiPrefs.showBoard}:${bingoState.config.maxNumber - bingoState.config.minNumber}`);
 
+  // "BINGO!" tocado no celular: se os números saíram mesmo, trava o sorteio
+  useBingoClaims((code) => {
+    const outcome = claimCode(code);
+    if (outcome.kind !== 'won') return outcome;
+    const owner = outcome.card!.name;
+    lockedRef.current = true;
+    setIsAutoDraw(false);
+    stopRepeatAll();
+    setWinners((all) => [...all, `${owner || 'Sem nome'} · ${code} · ${outcome.names.join(' e ')}`]);
+    sfxRef.current!.playBingoFanfare();
+    if (speechSettings.enabled) {
+      void speechRef.current!.speakText(`Bingo! ${owner || 'Temos um ganhador'}. Parabéns!`, speechSettings);
+    }
+    return outcome;
+  });
+
   // Sorteio automático opcional
   useEffect(() => {
     if (!isAutoDraw || isFinished || isRepeatingAll || isSpinning) return;
@@ -545,6 +605,7 @@ export function App() {
     setIsAutoDraw(false);
     setConfirmNewRound(false);
     if (engineRef.current!.restorePreviousRound()) {
+      releaseLock();
       showToast('Jogo anterior de volta!');
     }
   };
@@ -1044,6 +1105,21 @@ export function App() {
         onActivateMyVoice={handleActivateMyVoice}
       />
 
+      {winners.length > 0 && (
+        <div className="modal-backdrop" role="alertdialog" aria-modal="true" aria-label="Bingo">
+          <div className="modal-card winner-card">
+            <h2>🏆 BINGO!</h2>
+            {winners.map((winner) => (
+              <p key={winner}>{winner}</p>
+            ))}
+            <p className="config-help">O sorteio está travado.</p>
+            <button type="button" className="btn btn-primary" onClick={releaseLock}>
+              Continuar sorteio
+            </button>
+          </div>
+        </div>
+      )}
+
       <CardReleaseModal
         isOpen={isCardsOpen}
         onClose={() => setIsCardsOpen(false)}
@@ -1051,29 +1127,29 @@ export function App() {
         round={bingoState.roundNumber}
         cards={digitalCards}
         onAddCards={(created) => setDigitalCards((all) => [...all, ...created])}
+        choices={cardRules.choices}
+        onChangeChoices={(choices) => setCardRules((rules) => ({ ...rules, choices }))}
+        started={bingoState.drawnBalls.length > 0}
       />
 
       <CardCheckerModal
         isOpen={isCheckerOpen}
         onClose={() => setIsCheckerOpen(false)}
         config={bingoState.config}
-        digitalCards={digitalCards}
-        round={bingoState.roundNumber}
         drawnNumbers={bingoState.drawnBalls.map((b) => b.number)}
-        onDigitalResult={(card, result) => {
-          if (result.full || result.rows.length || result.columns.length) {
+        onCheckCode={(code) => {
+          const outcome = claimCode(code);
+          if (outcome.kind === 'won') {
             sfxRef.current!.playBingoFanfare();
-            if (speechSettings.enabled) {
-              const what = result.full ? 'Bingo confirmado' : result.rows.length ? 'Linha confirmada' : 'Coluna confirmada';
-              void speechRef.current!.speakText(`${what}! Parabéns!`, speechSettings);
+            if (speechSettings.enabled) void speechRef.current!.speakText('Bingo confirmado! Parabéns!', speechSettings);
+          } else if (outcome.kind === 'not-yet') {
+            const cardKey = `${bingoState.roundNumber}:${code}`;
+            if (complainedCardRef.current !== cardKey) {
+              complainedCardRef.current = cardKey;
+              void speechRef.current!.playMoment('erro', speechSettings);
             }
-            return;
           }
-          const cardKey = `${bingoState.roundNumber}:${card.code}`;
-          if (complainedCardRef.current !== cardKey) {
-            complainedCardRef.current = cardKey;
-            void speechRef.current!.playMoment('erro', speechSettings);
-          }
+          return outcome;
         }}
         onCheckCard={(nums) => {
           const result = engineRef.current!.checkCard(nums);

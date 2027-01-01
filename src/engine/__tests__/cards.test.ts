@@ -5,7 +5,6 @@ import {
   cardLink,
   cardRejection,
   cardsAfterNewRound,
-  checkDigitalCard,
   createRelease,
   FREE_CELL,
 } from '../Cards';
@@ -33,17 +32,6 @@ describe('cartelas digitais', () => {
     expect(cardLayout(numbers(7)).filter((v) => v > 0)).toHaveLength(7);
   });
 
-  it('reconhece linha, coluna e cartela cheia', () => {
-    const [card] = release(24);
-    const cells = cardLayout(card.numbers);
-    const row = cells.slice(10, 15).filter((v) => v > 0);
-    const column = cells.filter((_, i) => i % 5 === 0);
-    expect(checkDigitalCard(card, new Set(row))).toMatchObject({ rows: [3], columns: [], full: false });
-    expect(checkDigitalCard(card, new Set(column))).toMatchObject({ rows: [], columns: [1], full: false });
-    expect(checkDigitalCard(card, new Set(card.numbers)).full).toBe(true);
-    expect(checkDigitalCard(card, new Set()).rows).toEqual([]);
-  });
-
   it('recusa cartela de outra rodada ou de outra faixa', () => {
     const [card] = release(24);
     expect(cardRejection(card, 3, 1, 75)).toBeNull();
@@ -54,8 +42,9 @@ describe('cartelas digitais', () => {
 
   it('a página do celular lê o link e monta a mesma cartela', () => {
     const cards = release(24, 2);
-    const [, round, name, ...packed] = cardLink('http://192.168.0.2:3120/', cards).split('#')[1].split('~');
+    const [, round, name, patterns, ...packed] = cardLink('http://192.168.0.2:3120/', cards, 'row.full').split('#')[1].split('~');
     expect(round).toBe('3');
+    expect(patterns).toBe('row.full');
     expect(decodeURIComponent(name)).toBe('Vovó ~ Ana');
 
     const html = fs.readFileSync('public/cartela.html', 'utf8');

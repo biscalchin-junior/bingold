@@ -2418,3 +2418,23 @@ button:disabled {
   border-radius: 12px;
   image-rendering: pixelated;
 }
+
+.shape-cell {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-card);
+}
+
+.shape-cell.is-on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #0f172a;
+}
+
+.winner-card {
+  padding: 24px;
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+}

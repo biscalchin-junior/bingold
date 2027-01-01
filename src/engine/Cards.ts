@@ -20,14 +20,6 @@ export interface DigitalCard {
   numbers: number[];
 }
 
-export interface DigitalCardResult {
-  /** Linhas e colunas fechadas, contando a partir de 1. */
-  rows: number[];
-  columns: number[];
-  full: boolean;
-  missing: number[];
-}
-
 /**
  * Posição de cada número, linha por linha, em 5 colunas: crescente de cima para baixo e da
  * esquerda para a direita. Cartela de 24 tem o centro livre. A página da cartela repete esta regra.
@@ -89,26 +81,6 @@ export function createRelease(request: ReleaseRequest, rng: RandomFloatFn = secu
   return cards;
 }
 
-/** Vale o que o computador registrou e o que saiu no globo; os toques no celular não contam. */
-export function checkDigitalCard(card: DigitalCard, drawn: ReadonlySet<number>): DigitalCardResult {
-  const cells = cardLayout(card.numbers);
-  const rowCount = cells.length / CARD_COLUMNS;
-  const closed = (line: number[]) => {
-    const used = line.filter((v) => v !== EMPTY_CELL);
-    return used.length > 0 && used.every((v) => v === FREE_CELL || drawn.has(v));
-  };
-  const rows: number[] = [];
-  const columns: number[] = [];
-  for (let r = 0; r < rowCount; r++) {
-    if (closed(cells.slice(r * CARD_COLUMNS, (r + 1) * CARD_COLUMNS))) rows.push(r + 1);
-  }
-  for (let c = 0; c < CARD_COLUMNS; c++) {
-    if (closed(cells.filter((_, i) => i % CARD_COLUMNS === c))) columns.push(c + 1);
-  }
-  const missing = card.numbers.filter((n) => !drawn.has(n));
-  return { rows, columns, full: missing.length === 0, missing };
-}
-
 /** Motivo para a cartela não valer agora, ou null. */
 export function cardRejection(card: DigitalCard, round: number, min: number, max: number): string | null {
   if (card.round !== round) return `Esta cartela é da rodada ${card.round}. Agora é a rodada ${round}.`;
@@ -117,10 +89,10 @@ export function cardRejection(card: DigitalCard, round: number, min: number, max
 }
 
 /** Endereço que o celular abre. O que vem depois do "#" não é enviado ao servidor. */
-export function cardLink(base: string, cards: DigitalCard[]): string {
+export function cardLink(base: string, cards: DigitalCard[], patterns: string): string {
   const name = encodeURIComponent(cards[0].name).replace(/~/g, '%7E');
   const packed = cards.map((c) => c.code + c.numbers.map((n) => n.toString(36).padStart(2, '0')).join(''));
-  return `${base}#1~${cards[0].round}~${name}~${packed.join('~')}`;
+  return `${base}#2~${cards[0].round}~${name}~${patterns}~${packed.join('~')}`;
 }
 
 /** Ao começar uma rodada nova, sobram só as cartelas da anterior (para o "Jogo Anterior"). */

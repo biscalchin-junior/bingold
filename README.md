@@ -64,12 +64,19 @@ Se o Windows perguntar se libera o **Node.js** na rede, permita em redes privada
 
 Faça isso só no Wi-Fi da sua casa. Não use as cartelas no celular em Wi-Fi público.
 
+### O que vale como vitória
+
+Na janela **Cartelas**, marque o que vale na rodada: qualquer linha, qualquer coluna, diagonal, X, quatro cantos, moldura, L, T, cartela cheia ou **Meu desenho** (toque nas casas da grade). Só aparecem os desenhos que cabem no tamanho da cartela.
+
+- Vale igual para todos e não muda depois que sai a primeira bola.
+- Dá para marcar mais de um: cada desenho é um prêmio, que sai uma vez por rodada. Quem fechar na mesma bola empata.
+
 ### Em cada jogo (quem está sorteando)
 
 1. Ligue o bingo e clique em **Cartelas**.
 2. Escreva o nome (opcional), escolha de 1 a 6 cartelas e clique em **Liberar cartelas**.
 3. Mostre o **QR code** para a pessoa, ou use **Copiar link** e mande para ela.
-4. Quando alguém gritar bingo, abra **Conferir**, digite o **código** da cartela e veja se fechou linha, coluna ou a cartela cheia.
+4. Quando alguém tocar em **BINGO!** no celular e os números tiverem saído, o sorteio **trava** e mostra quem ganhou. Clique em **Continuar sorteio** para seguir. Se preferir, abra **Conferir** e digite o **código** da cartela.
 5. Na rodada seguinte as cartelas antigas não valem. Use **Liberar de novo para os mesmos** e mostre os novos QR codes.
 
 ### Para quem está jogando
@@ -77,7 +84,8 @@ Faça isso só no Wi-Fi da sua casa. Não use as cartelas no celular em Wi-Fi p�
 1. Entre no **mesmo Wi-Fi** do computador.
 2. Aponte a câmera para o QR code (ou abra o link).
 3. Toque nos números que saírem; toque de novo para desmarcar.
-4. Deixe a página aberta. Fechou? Grite e diga o **código** da cartela.
+4. Veja no alto o desenho que precisa fechar. Fechou? Toque em **BINGO!**. Se o aviso não chegar, grite e diga o **código** da cartela.
+5. Deixe a página aberta.
 
 Quem confere é o computador: marcar um número que não saiu não faz ninguém ganhar.
 
@@ -93,7 +101,7 @@ Quem confere é o computador: marcar um número que não saiu não faz ninguém 
 
 ## O que fica visível na rede
 
-O bingo e o intermediário das vozes respondem só no próprio computador (`127.0.0.1`). No Wi-Fi, na porta 3120, existe apenas a página da cartela. Nomes e números das cartelas ficam no computador e no celular de quem recebeu.
+O bingo e o intermediário das vozes respondem só no próprio computador (`127.0.0.1`). No Wi-Fi, na porta 3120, existem apenas a página da cartela e o aviso de bingo, que aceita só o código de uma cartela. Nomes e números das cartelas ficam no computador e no celular de quem recebeu.
 
 ## Tecnologia
 
