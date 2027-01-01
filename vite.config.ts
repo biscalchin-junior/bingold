@@ -110,7 +110,7 @@ function bingoldBackendPlugin(): Plugin {
         const text = typeof body.text === 'string' ? body.text.trim() : '';
         const referenceId = typeof body.reference_id === 'string' ? body.reference_id.trim() : '';
         const preferredModel =
-          typeof body.model === 'string' && body.model.trim() ? body.model.trim() : 's3-pro-free';
+          typeof body.model === 'string' && body.model.trim() ? body.model.trim() : 's2.1-pro-free';
 
         if (!text || !referenceId) {
           res.statusCode = 400;
@@ -138,8 +138,8 @@ function bingoldBackendPlugin(): Plugin {
 
         const fallbackOrder = [
           preferredModel,
-          's3-pro-free',
           's2.1-pro-free',
+          's3-pro-free',
           's3-pro',
           's2.1-pro',
           's1',

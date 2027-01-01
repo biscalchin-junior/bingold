@@ -201,11 +201,13 @@ export interface CharacterPlaybackStatus {
 const FISH_CONFIG_STORAGE_KEY = 'bingold_fish_audio_cfg_v1';
 const FISH_CACHE_DB_NAME = 'bingold_fish_audio_cache_v2';
 const FISH_CACHE_STORE = 'audio_clips';
-const FISH_MODEL_UPGRADE_KEY = 'bingold_fish_model_s3_v3';
+const FISH_MODEL_FAST_KEY = 'bingold_fish_model_rapido_v1';
+/** Passou disso, a bola é cantada pela voz do navegador para o jogo não ficar mudo. */
+const FISH_MAX_WAIT_MS = 6000;
 
 export const DEFAULT_FISH_CONFIG: FishAudioConfig = {
   apiKey: '',
-  model: 's3-pro-free',
+  model: 's2.1-pro-free',
   referenceOverrides: {},
 };
 
@@ -240,10 +242,11 @@ export function loadFishAudioConfig(): FishAudioConfig {
     const raw = window.localStorage.getItem(FISH_CONFIG_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_FISH_CONFIG, referenceOverrides: {} };
     const parsed = JSON.parse(raw) as Partial<FishAudioConfig>;
-    if (!window.localStorage.getItem(FISH_MODEL_UPGRADE_KEY)) {
-      window.localStorage.setItem(FISH_MODEL_UPGRADE_KEY, '1');
-      if (parsed.model === 's2.1-pro-free') {
-        parsed.model = 's3-pro-free';
+    // O s3-pro-free levava ~46s por fala (medido em 01/01/2027); o s2.1-pro-free leva ~2s
+    if (!window.localStorage.getItem(FISH_MODEL_FAST_KEY)) {
+      window.localStorage.setItem(FISH_MODEL_FAST_KEY, '1');
+      if (parsed.model === 's3-pro-free') {
+        parsed.model = 's2.1-pro-free';
         // Grava já: a configuração é lida mais de uma vez ao abrir a tela
         window.localStorage.setItem(FISH_CONFIG_STORAGE_KEY, JSON.stringify(parsed));
       }
@@ -656,7 +659,17 @@ export class FishAudioEngine {
     });
 
     try {
-      const synth = await this.synthesizeToCache(text, characterId, config);
+      // Se a Fish demorar, desiste desta fala; a geração continua e fica guardada para a próxima
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const synth = await Promise.race([
+        this.synthesizeToCache(text, characterId, config),
+        new Promise<{ ok: false; blob?: Blob; error: string }>((resolve) => {
+          timer = setTimeout(
+            () => resolve({ ok: false, error: 'A Fish Audio demorou: usei a voz do navegador.' }),
+            FISH_MAX_WAIT_MS
+          );
+        }),
+      ]).finally(() => clearTimeout(timer));
       if (token !== this.playToken) return { ok: true };
 
       if (!synth.ok || !synth.blob) {

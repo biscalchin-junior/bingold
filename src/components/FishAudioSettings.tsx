@@ -120,7 +120,7 @@ export const FishAudioSettings: React.FC<FishAudioSettingsProps> = ({
                 <ExternalLink size={15} /> Abrir fish.audio/app/api-keys
               </a>
               <span className="voice-tip-note">
-                Dica: use o plano <strong>s3-pro-free</strong> (grátis) e cada número já cantado
+                Dica: use o plano <strong>s2.1-pro-free</strong> (grátis) e cada número já cantado
                 fica salvo no cache do navegador para não gastar créditos ao repetir!
               </span>
             </div>
@@ -142,8 +142,8 @@ export const FishAudioSettings: React.FC<FishAudioSettingsProps> = ({
                   value={modelTier}
                   onChange={(e) => setModelTier(e.target.value as FishAudioConfig['model'])}
                 >
-                  <option value="s3-pro-free">s3-pro-free (Tier Gratuito)</option>
-                  <option value="s2.1-pro-free">s2.1-pro-free (Gratuito Alternativo)</option>
+                  <option value="s2.1-pro-free">s2.1-pro-free (Grátis, rápido)</option>
+                  <option value="s3-pro-free">s3-pro-free (Grátis, muito lento)</option>
                   <option value="s3-pro">s3-pro (Qualidade Máxima / Créditos)</option>
                   <option value="s2.1-pro">s2.1-pro (Alternativo / Créditos)</option>
                 </select>
