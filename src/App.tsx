@@ -15,9 +15,6 @@ import {
   Palette,
   Play,
   Pause,
-  Clock,
-  ArrowUpNarrowWide,
-  ListOrdered,
 } from 'lucide-react';
 import {
   BingoEngine,
@@ -46,13 +43,10 @@ import {
 import { BingoGlobe } from './components/BingoGlobe';
 import { BallSpotlight } from './components/BallSpotlight';
 import { BingoBoard } from './components/BingoBoard';
-import { ConfigModal } from './components/ConfigModal';
+import { SettingsPanel, type SettingsSection } from './components/SettingsPanel';
 import { CardCheckerModal } from './components/CardCheckerModal';
-import { VoicePickerStrip } from './components/VoicePickerStrip';
 import { VoiceRecorderModal } from './components/VoiceRecorderModal';
-import { CharacterVoicesModal } from './components/CharacterVoicesModal';
 
-const PAUSE_QUICK_OPTIONS = [2, 3, 4, 5, 6, 8, 10];
 const THEME_STORAGE_KEY = 'bingold_theme_v1';
 const UI_PREFS_KEY = 'bingold_ui_prefs_v1';
 
@@ -135,10 +129,10 @@ export function App() {
 
   const [isSpinning, setIsSpinning] = useState(false);
   const [pulseKey, setPulseKey] = useState(0);
-  const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const [openSection, setOpenSection] = useState<SettingsSection | null>(null);
+  const [fishRequest, setFishRequest] = useState(0);
   const [isCheckerOpen, setIsCheckerOpen] = useState(false);
   const [isRecorderOpen, setIsRecorderOpen] = useState(false);
-  const [isCharacterModalOpen, setIsCharacterModalOpen] = useState(false);
   const [characterModalFocus, setCharacterModalFocus] = useState<CharacterVoiceId>('mickey');
   const [confirmNewRound, setConfirmNewRound] = useState(false);
   const confirmArmedAtRef = useRef(0);
@@ -404,7 +398,7 @@ export function App() {
   // Atalhos de teclado práticos para o operador
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isConfigOpen || isCheckerOpen || isRecorderOpen || isCharacterModalOpen) return;
+      if (isCheckerOpen || isRecorderOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -422,10 +416,8 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    isConfigOpen,
     isCheckerOpen,
     isRecorderOpen,
-    isCharacterModalOpen,
     handleDrawBall,
     handleRepeatLast,
     handleToggleRepeatAll,
@@ -572,29 +564,10 @@ export function App() {
   const handleOpenCharacterModal = useCallback(
     (charId?: CharacterVoiceId) => {
       if (charId) setCharacterModalFocus(charId);
-      setIsCharacterModalOpen(true);
+      setOpenSection('voz');
+      setFishRequest((n) => n + 1);
     },
     []
-  );
-
-  const handleActivateCharacter = useCallback(
-    (charId: CharacterVoiceId) => {
-      setSpeechSettings((prev) => ({
-        ...prev,
-        enabled: true,
-        voiceSource: 'character',
-        characterVoiceId: charId,
-      }));
-      const names: Record<CharacterVoiceId, string> = {
-        mickey: 'Mickey Mouse',
-        pateta: 'Pateta',
-        donald: 'Pato Donald',
-        silvio: 'Silvio Santos',
-        dercy: 'Dercy Gonçalves',
-      };
-      showToast(`Voz real de ${names[charId]} ativada!`);
-    },
-    [showToast]
   );
 
   const hasFishApiKey = fishConfig.apiKey.trim().length > 0;
@@ -649,7 +622,15 @@ export function App() {
           <button
             type="button"
             className="toolbar-btn toolbar-btn-highlight"
-            onClick={() => setIsConfigOpen(true)}
+            onClick={() => {
+              if (openSection) {
+                setOpenSection(null);
+                return;
+              }
+              setOpenSection('voz');
+              document.getElementById('painel-config')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            aria-expanded={openSection !== null}
             title="Configurar faixa da cartela, quantidade de números, voz e pausa"
           >
             <Sliders size={18} />
@@ -865,62 +846,6 @@ export function App() {
               </button>
             </div>
 
-            {/* Controle Direto da Pausa do "Repetir Todos" (sem precisar abrir menu!) */}
-            <div className="pause-strip">
-              <div className="pause-strip-header">
-                <span className="pause-strip-title">
-                  <Clock size={15} /> Pausa do &quot;Repetir Todos&quot; (tempo para anotar):
-                </span>
-                <button
-                  type="button"
-                  className="order-toggle-btn"
-                  onClick={() =>
-                    handleChangeRepeatOrder(
-                      uiPrefs.repeatOrder === 'ascending' ? 'draw-order' : 'ascending'
-                    )
-                  }
-                  title="Alternar ordem em que os números são repetidos"
-                >
-                  {uiPrefs.repeatOrder === 'ascending' ? (
-                    <>
-                      <ArrowUpNarrowWide size={14} /> Crescente
-                    </>
-                  ) : (
-                    <>
-                      <ListOrdered size={14} /> Ordem do sorteio
-                    </>
-                  )}
-                </button>
-              </div>
-              <div className="pause-pills">
-                {PAUSE_QUICK_OPTIONS.map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    className={`pause-pill ${uiPrefs.repeatPauseSeconds === sec ? 'is-active' : ''}`}
-                    onClick={() => handleChangeRepeatPause(sec)}
-                  >
-                    {sec}s
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Seletor rápido de voz direto na tela */}
-            <VoicePickerStrip
-              speechSettings={speechSettings}
-              systemVoices={voices}
-              storedNeuralVoices={storedNeuralVoices}
-              neuralProgress={neuralProgress}
-              recordedCoverage={recordedCoverage}
-              hasFishApiKey={hasFishApiKey}
-              characterStatus={characterStatus}
-              onChangeSpeechSettings={setSpeechSettings}
-              onPreviewSettings={(preview) => handleTestVoice(preview)}
-              onOpenRecorder={() => setIsRecorderOpen(true)}
-              onOpenCharacterModal={handleOpenCharacterModal}
-            />
-
             {/* Linha de Utilitários: Sorteio Automático, Desfazer e Nova Rodada */}
             <div className="utility-row">
               <button
@@ -952,44 +877,66 @@ export function App() {
           </div>
         </section>
 
-        {/* Cartelinha Visual de Números Sorteados */}
-        {uiPrefs.showBoard && (
-          <BingoBoard
-            config={bingoState.config}
-            drawnBalls={bingoState.drawnBalls}
-            highlightedNumber={highlightedNumber}
-            onSelectDrawnBall={handleSpeakSpecificBall}
-          />
-        )}
+        <div className="side-column">
+          {/* Cartelinha Visual de Números Sorteados */}
+          {uiPrefs.showBoard && (
+            <BingoBoard
+              config={bingoState.config}
+              drawnBalls={bingoState.drawnBalls}
+              highlightedNumber={highlightedNumber}
+              onSelectDrawnBall={handleSpeakSpecificBall}
+            />
+          )}
+
+        <SettingsPanel
+          openSection={openSection}
+          onOpenSection={setOpenSection}
+          fishRequest={fishRequest}
+          fishCharacterId={characterModalFocus}
+          fishConfig={fishConfig}
+          fishAudio={speechRef.current!.fishAudio}
+          characterStatus={characterStatus}
+          onSaveFishConfig={setFishConfig}
+          onTestRealCharacter={(charId, cfg) => {
+            speechRef.current!.setFishConfig(cfg);
+            const sampleNumber = bingoState.config.maxNumber >= 44 ? 44 : bingoState.config.maxNumber;
+            const text =
+              speechSettings.style === 'number-only'
+                ? `${sampleNumber}`
+                : speechSettings.style === 'classic'
+                  ? `Número ${sampleNumber}.`
+                  : `Número ${sampleNumber}. quatro, quatro.`;
+            void speechRef.current!.fishAudio.speak(text, charId, cfg, {
+              rate: speechSettings.rate,
+              volume: speechSettings.volume,
+            });
+          }}
+          config={bingoState.config}
+          hasDrawnBalls={bingoState.drawnBalls.length > 0}
+          onApplyConfig={handleApplyConfig}
+          speechSettings={speechSettings}
+          onUpdateSpeechSettings={setSpeechSettings}
+          voices={voices}
+          storedNeuralVoices={storedNeuralVoices}
+          neuralProgress={neuralProgress}
+          recordedCoverage={recordedCoverage}
+          hasFishApiKey={hasFishApiKey}
+          onOpenRecorder={() => setIsRecorderOpen(true)}
+          onOpenCharacterModal={handleOpenCharacterModal}
+          onRefreshVoices={() => setVoices(speechRef.current!.refreshVoices())}
+          onPreloadNeuralVoice={handlePreloadNeuralVoice}
+          onTestVoice={handleTestVoice}
+          repeatPauseSeconds={uiPrefs.repeatPauseSeconds}
+          repeatOrder={uiPrefs.repeatOrder}
+          onChangeRepeatPause={handleChangeRepeatPause}
+          onChangeRepeatOrder={handleChangeRepeatOrder}
+          fastSpin={uiPrefs.fastSpin}
+          onChangeFastSpin={(fast) => setUiPrefs((prev) => ({ ...prev, fastSpin: fast }))}
+        />
+        </div>
       </main>
 
       {/* Modais */}
-      <ConfigModal
-        isOpen={isConfigOpen}
-        onClose={() => setIsConfigOpen(false)}
-        config={bingoState.config}
-        hasDrawnBalls={bingoState.drawnBalls.length > 0}
-        onApplyConfig={handleApplyConfig}
-        speechSettings={speechSettings}
-        onUpdateSpeechSettings={setSpeechSettings}
-        voices={voices}
-        storedNeuralVoices={storedNeuralVoices}
-        neuralProgress={neuralProgress}
-        recordedCoverage={recordedCoverage}
-        hasFishApiKey={hasFishApiKey}
-        onOpenRecorder={() => setIsRecorderOpen(true)}
-        onOpenCharacterModal={handleOpenCharacterModal}
-        onRefreshVoices={() => setVoices(speechRef.current!.refreshVoices())}
-        onPreloadNeuralVoice={handlePreloadNeuralVoice}
-        onTestVoice={handleTestVoice}
-        repeatPauseSeconds={uiPrefs.repeatPauseSeconds}
-        repeatOrder={uiPrefs.repeatOrder}
-        onChangeRepeatPause={handleChangeRepeatPause}
-        onChangeRepeatOrder={handleChangeRepeatOrder}
-        fastSpin={uiPrefs.fastSpin}
-        onChangeFastSpin={(fast) => setUiPrefs((prev) => ({ ...prev, fastSpin: fast }))}
-      />
-
       <VoiceRecorderModal
         isOpen={isRecorderOpen}
         onClose={() => setIsRecorderOpen(false)}
@@ -1000,32 +947,6 @@ export function App() {
         customVoice={speechRef.current!.customVoice}
         recordedKeys={recordedVoiceKeys}
         onActivateMyVoice={handleActivateMyVoice}
-      />
-
-      <CharacterVoicesModal
-        isOpen={isCharacterModalOpen}
-        onClose={() => setIsCharacterModalOpen(false)}
-        selectedCharacterId={characterModalFocus}
-        fishConfig={fishConfig}
-        fishAudio={speechRef.current!.fishAudio}
-        playbackStatus={characterStatus}
-        speechVolume={speechSettings.volume}
-        onSaveFishConfig={setFishConfig}
-        onActivateCharacter={handleActivateCharacter}
-        onTestRealCharacter={(charId, cfg) => {
-          speechRef.current!.setFishConfig(cfg);
-          const sampleNumber = bingoState.config.maxNumber >= 44 ? 44 : bingoState.config.maxNumber;
-          const text =
-            speechSettings.style === 'number-only'
-              ? `${sampleNumber}`
-              : speechSettings.style === 'classic'
-                ? `Número ${sampleNumber}.`
-                : `Número ${sampleNumber}. quatro, quatro.`;
-          void speechRef.current!.fishAudio.speak(text, charId, cfg, {
-            rate: speechSettings.rate,
-            volume: speechSettings.volume,
-          });
-        }}
       />
 
       <CardCheckerModal

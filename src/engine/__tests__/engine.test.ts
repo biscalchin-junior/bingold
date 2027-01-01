@@ -1,3 +1,5 @@
+import { speakableText } from '../FishAudioEngine';
+import { mickeyPhrase } from '../MickeyBordoes';
 import { describe, expect, it, vi } from 'vitest';
 import { BingoEngine, fisherYatesShuffle } from '../BingoEngine';
 import { BINGO_PRESETS, DEFAULT_BINGO_CONFIG, getBingoLetter } from '../presets';
@@ -470,5 +472,20 @@ describe('voltar ao jogo anterior', () => {
     expect(engine.getState()).toEqual(first);
     engine.restorePreviousRound();
     expect(engine.getState()).toEqual(second);
+  });
+});
+
+describe('bordões do Mickey', () => {
+  it('põe uma frase antes e outra depois do número', () => {
+    const phrase = mickeyPhrase(44, 'Número 44.');
+    expect(phrase).toMatch(/^.+[!?] Número 44\. .+[!?]$/);
+    expect(mickeyPhrase(44, 'Número 44.')).toBe(phrase);
+  });
+});
+
+describe('texto enviado às vozes de personagem', () => {
+  it('não leva ponto, para a voz não falar "ponto"', () => {
+    expect(speakableText('Número 34. três, quatro.')).toBe('Número 34, três, quatro!');
+    expect(speakableText('Número 7. Que saco!')).toBe('Número 7, Que saco!');
   });
 });

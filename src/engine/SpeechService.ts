@@ -1,6 +1,7 @@
 import { PiperNeuralEngine, NEURAL_VOICES } from './PiperNeuralEngine';
 import { CustomVoiceEngine } from './CustomVoiceStore';
 import { DERCY_MOMENTS, dercyComplaint } from './DercyReclamacoes';
+import { MICKEY_MOMENTS, mickeyPhrase } from './MickeyBordoes';
 import { SILVIO_CLIPS, silvioClipForDraw, silvioPhrase, SILVIO_DRAW_CLIP_MAX_MS, type SilvioMoment } from './SilvioBordoes';
 import {
   CHARACTER_VOICE_MODELS,
@@ -95,6 +96,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   useNicknames: false,
   soundEffectsEnabled: true,
   silvioBordoes: true,
+  mickeyBordoes: true,
 };
 
 const SPEECH_STORAGE_KEY = 'bingold_speech_settings_v2';
@@ -615,6 +617,10 @@ export class SpeechService {
     return settings.voiceSource === 'character' && settings.characterVoiceId === 'dercy';
   }
 
+  private isMickey(settings: SpeechSettings): boolean {
+    return settings.voiceSource === 'character' && settings.characterVoiceId === 'mickey';
+  }
+
   /** Som de um momento do jogo. Retorna false se outra fala interrompeu. */
   playMoment(
     moment: Exclude<SilvioMoment, 'primeira-bola' | 'sorteio'>,
@@ -628,9 +634,14 @@ export class SpeechService {
     settings: SpeechSettings
   ): Promise<boolean> {
     if (!settings.enabled) return true;
-    // Com a voz da Dercy, ela reclama no lugar dos trechos do Silvio.
-    if (this.isDercy(settings)) {
-      const speaking = this.speakText(DERCY_MOMENTS[moment], settings);
+    // Com a voz da Dercy ou do Mickey, o personagem fala no lugar dos trechos do Silvio.
+    const own = this.isDercy(settings)
+      ? DERCY_MOMENTS[moment]
+      : this.isMickey(settings) && settings.mickeyBordoes
+        ? MICKEY_MOMENTS[moment]
+        : null;
+    if (own) {
+      const speaking = this.speakText(own, settings);
       const generation = this.generation;
       await speaking;
       return generation === this.generation;
@@ -653,6 +664,12 @@ export class SpeechService {
       return complaint
         ? this.speakText(`${buildBallAnnouncement(ball, settings)} ${complaint}`, settings)
         : this.speakBall(ball, settings);
+    }
+
+    if (settings.enabled && this.isMickey(settings) && settings.mickeyBordoes) {
+      return settings.style === 'number-only'
+        ? this.speakBall(ball, settings)
+        : this.speakText(mickeyPhrase(ball.number, buildBallAnnouncement(ball, settings)), settings);
     }
 
     if (!settings.enabled || !settings.silvioBordoes || this.isDercy(settings)) {

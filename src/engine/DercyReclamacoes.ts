@@ -10,7 +10,7 @@ export const DERCY_EVERY = 3;
 
 const COMPLAINTS = [
   'Ai, que saco!',
-  'Ô bolinha desgraçada!',
+  'Ô bolinha teimosa!',
   'Presta atenção, ô criatura!',
   'Que porcaria de globo!',
   'Tá surdo, meu filho?',

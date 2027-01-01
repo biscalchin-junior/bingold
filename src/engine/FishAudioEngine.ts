@@ -102,6 +102,11 @@ export const DEFAULT_FISH_CONFIG: FishAudioConfig = {
   referenceOverrides: {},
 };
 
+/** Algumas vozes leem o ponto em voz alta ("ponto"): troca por vírgula ou exclamação. */
+export function speakableText(text: string): string {
+  return text.trim().replace(/\.+(?=\s)/g, ',').replace(/\.+$/, '!');
+}
+
 export function getCharacterVoiceModel(id: CharacterVoiceId): CharacterVoiceModel {
   return CHARACTER_VOICE_MODELS.find((m) => m.id === id) ?? CHARACTER_VOICE_MODELS[0];
 }
@@ -426,7 +431,8 @@ export class FishAudioEngine {
     config: FishAudioConfig
   ): Promise<{ ok: boolean; blob?: Blob; error?: string }> {
     const referenceId = getEffectiveReferenceId(characterId, config);
-    const cacheKey = `${referenceId}::${text.trim()}`;
+    const spoken = speakableText(text);
+    const cacheKey = `${referenceId}::${spoken}`;
 
     const memBlob = this.blobMemCache.get(cacheKey);
     if (memBlob) {
@@ -453,7 +459,7 @@ export class FishAudioEngine {
         'x-fish-api-key': config.apiKey.trim(),
       },
       body: JSON.stringify({
-        text: text.trim(),
+        text: spoken,
         reference_id: referenceId,
         model: config.model,
       }),

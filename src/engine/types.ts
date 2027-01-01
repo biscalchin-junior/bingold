@@ -124,6 +124,7 @@ export interface SpeechSettings {
   soundEffectsEnabled: boolean;
   /** Liga os trechos gravados e as frases do Silvio Santos nos momentos do jogo. */
   silvioBordoes: boolean;
+  mickeyBordoes: boolean;
 }
 
 export type RepeatAllOrder = 'ascending' | 'draw-order';

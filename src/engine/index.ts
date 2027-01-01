@@ -7,6 +7,7 @@ export * from './CustomVoiceStore';
 export * from './SpeechService';
 export * from './SilvioBordoes';
 export * from './DercyReclamacoes';
+export * from './MickeyBordoes';
 export * from './RepeatAllController';
 export * from './SoundEffectsService';
 export * from './GlobePhysics';

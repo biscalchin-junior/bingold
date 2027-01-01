@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Volume2,
-  X,
-  Sliders,
+  Grid3x3,
+  KeyRound,
   Mic,
   Clock,
   Check,
@@ -28,10 +28,26 @@ import type {
   SpeechSettings,
   SpeechStyle,
 } from '../engine/types';
+import type { CharacterPlaybackStatus, FishAudioConfig, FishAudioEngine } from '../engine';
+import { Accordion } from './Accordion';
+import { FishAudioSettings } from './FishAudioSettings';
 
-interface ConfigModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+export type SettingsSection = 'voz' | 'cartela' | 'repetir';
+type VoiceSection = 'personagens' | 'minha' | 'ia' | 'locutores' | 'ajustes' | 'fish';
+
+const PAUSE_QUICK_OPTIONS = [2, 3, 4, 5, 6, 8, 10, 12];
+
+interface SettingsPanelProps {
+  openSection: SettingsSection | null;
+  onOpenSection: (section: SettingsSection | null) => void;
+  /** Aumenta quando alguém pede a configuração da Fish Audio (abre a subseção). */
+  fishRequest: number;
+  fishCharacterId: CharacterVoiceId;
+  fishConfig: FishAudioConfig;
+  fishAudio: FishAudioEngine;
+  characterStatus: CharacterPlaybackStatus | null;
+  onSaveFishConfig: (next: FishAudioConfig) => void;
+  onTestRealCharacter: (characterId: CharacterVoiceId, configOverride: FishAudioConfig) => void;
   config: BingoConfig;
   hasDrawnBalls: boolean;
   onApplyConfig: (nextConfig: BingoConfig, requiresReset: boolean) => void;
@@ -43,7 +59,7 @@ interface ConfigModalProps {
   recordedCoverage: RecordedCoverage;
   hasFishApiKey: boolean;
   onOpenRecorder: () => void;
-  onOpenCharacterModal: (characterId?: CharacterVoiceId) => void;
+  onOpenCharacterModal: (characterId: CharacterVoiceId) => void;
   onRefreshVoices: () => void;
   onPreloadNeuralVoice: (voiceId: NeuralVoiceId) => void;
   onTestVoice: (override?: SpeechSettings) => void;
@@ -55,9 +71,17 @@ interface ConfigModalProps {
   onChangeFastSpin: (fast: boolean) => void;
 }
 
-export const ConfigModal: React.FC<ConfigModalProps> = ({
-  isOpen,
-  onClose,
+/** Todas as configurações do operador num painel único, em sanfona. */
+export const SettingsPanel: React.FC<SettingsPanelProps> = ({
+  openSection,
+  onOpenSection,
+  fishRequest,
+  fishCharacterId,
+  fishConfig,
+  fishAudio,
+  characterStatus,
+  onSaveFishConfig,
+  onTestRealCharacter,
   config,
   hasDrawnBalls,
   onApplyConfig,
@@ -82,20 +106,23 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<BingoConfig>(config);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [voiceSection, setVoiceSection] = useState<VoiceSection | null>('personagens');
+
+  // Depende dos números (e não do objeto) para o sorteio não apagar o que está sendo editado
+  useEffect(() => {
+    setDraft(config);
+    setConfirmReset(false);
+  }, [config.minNumber, config.maxNumber, config.cardNumbersCount]);
 
   useEffect(() => {
-    if (isOpen) {
-      setDraft(config);
-      setConfirmReset(false);
-    }
-  }, [isOpen, config]);
-
-  if (!isOpen) return null;
+    if (fishRequest > 0) setVoiceSection('fish');
+  }, [fishRequest]);
 
   const storedSet = new Set(storedNeuralVoices);
   const rangeChanged =
     draft.minNumber !== config.minNumber || draft.maxNumber !== config.maxNumber;
   const totalBalls = Math.max(2, draft.maxNumber - draft.minNumber + 1);
+  const onPlaySample = (url: string) => void fishAudio.playSampleUrl(url, speechSettings.volume);
 
   const handleSelectPreset = (presetId: BingoConfig['presetId']) => {
     const preset = BINGO_PRESETS.find((p) => p.id === presetId);
@@ -139,7 +166,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
       return;
     }
     onApplyConfig(draft, rangeChanged);
-    onClose();
+    setConfirmReset(false);
   };
 
   const pitchLabel =
@@ -149,156 +176,22 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
         ? 'Agudo'
         : 'Normal';
 
+  const toggle = (section: SettingsSection) => () =>
+    onOpenSection(openSection === section ? null : section);
+  const sub = (section: VoiceSection) => ({
+    open: voiceSection === section,
+    onToggle: () => setVoiceSection(voiceSection === section ? null : section),
+  });
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Configurações do Bingold">
-      <div className="modal-card modal-card-wide">
-        <div className="modal-header">
-          <div className="modal-title-group">
-            <Sliders size={22} />
-            <h2>Configuração do Operador</h2>
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar configurações">
-            <X size={22} />
-          </button>
-        </div>
-
-        <div className="modal-body config-sections">
-          {/* SEÇÃO 1: Cartela comprada e faixa das bolinhas */}
-          <section className="config-section">
-            <h3 className="config-section-title">1. Cartela Comprada e Faixa das Bolinhas</h3>
-            <p className="config-help">
-              Escolha o tipo de cartela que os participantes compraram ou informe a faixa exata de números (1 a 75, 0 a 75, 0 a 100 ou personalizado).
-            </p>
-
-            <div className="preset-grid">
-              {BINGO_PRESETS.map((preset) => {
-                const isSelected =
-                  draft.minNumber === preset.config.minNumber &&
-                  draft.maxNumber === preset.config.maxNumber;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`preset-card ${isSelected ? 'is-selected' : ''}`}
-                    onClick={() => handleSelectPreset(preset.id)}
-                  >
-                    <div className="preset-card-top">
-                      <strong>{preset.name}</strong>
-                      {isSelected && <Check size={16} />}
-                    </div>
-                    <span>{preset.description}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="sub-panel">
-              <label className="field-label">
-                Quantos números tem a cartela comprada?
-              </label>
-              <div className="card-size-pills">
-                {CARD_SIZE_QUICK_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.count}
-                    type="button"
-                    className={`pill-btn ${draft.cardNumbersCount === opt.count ? 'is-active' : ''}`}
-                    onClick={() => handleSelectCardSize(opt.count, opt.suggestedRange)}
-                    title={opt.hint}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-                <label className="inline-number-field">
-                  <span>Outro:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={totalBalls}
-                    value={draft.cardNumbersCount}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        cardNumbersCount: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="custom-range-grid">
-              <label className="form-field">
-                <span>Número inicial (mín.)</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={draft.minNumber}
-                  onChange={(e) => {
-                    const val = Math.max(0, Math.min(99, Number(e.target.value) || 0));
-                    setDraft((prev) => ({
-                      ...prev,
-                      presetId: 'custom',
-                      minNumber: val,
-                      maxNumber: Math.max(val + 1, prev.maxNumber),
-                    }));
-                    setConfirmReset(false);
-                  }}
-                />
-              </label>
-
-              <label className="form-field">
-                <span>Número final (máx.)</span>
-                <input
-                  type="number"
-                  min={draft.minNumber + 1}
-                  max={100}
-                  value={draft.maxNumber}
-                  onChange={(e) => {
-                    const val = Math.max(draft.minNumber + 1, Math.min(100, Number(e.target.value) || 75));
-                    setDraft((prev) => ({
-                      ...prev,
-                      presetId: 'custom',
-                      maxNumber: val,
-                      useBingoLetters: false,
-                    }));
-                    setConfirmReset(false);
-                  }}
-                />
-              </label>
-
-              <div className="toggle-column">
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={draft.minNumber === 0}
-                    onChange={(e) => handleToggleZero(e.target.checked)}
-                  />
-                  <span>Incluir bolinha 0 (zero)</span>
-                </label>
-
-                <p className="config-note-inline">
-                  A cartela do sorteador exibe apenas linhas e números e a voz canta somente os números (sem letras).
-                </p>
-              </div>
-            </div>
-
-            {confirmReset && (
-              <div className="warning-banner">
-                <strong>Atenção:</strong> mudar a faixa de bolinhas de{' '}
-                {config.minNumber}–{config.maxNumber} para {draft.minNumber}–{draft.maxNumber} vai
-                iniciar uma nova rodada limpa. Clique novamente em{' '}
-                <strong>Confirmar e Aplicar Cartela</strong> para continuar.
-              </div>
-            )}
-          </section>
-
-          {/* SEÇÃO 2: Voz e Locução */}
-          <section className="config-section">
-            <h3 className="config-section-title">
-              <Mic size={18} /> 2. Escolher Voz do Locutor e Efeitos Sonoros
-            </h3>
-
+    <section id="painel-config" className="settings-panel" aria-label="Configurações do Bingold">
+      <Accordion
+        title="Voz do locutor"
+        icon={<Mic size={18} />}
+        summary={speechSettings.enabled ? 'Ligada' : 'Muda'}
+        open={openSection === 'voz'}
+        onToggle={toggle('voz')}
+      >
             <div className="voice-controls-grid">
               <label className="checkbox-row">
                 <input
@@ -342,6 +235,20 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               <label className="checkbox-row">
                 <input
                   type="checkbox"
+                  checked={speechSettings.mickeyBordoes}
+                  onChange={(e) =>
+                    onUpdateSpeechSettings({
+                      ...speechSettings,
+                      mickeyBordoes: e.target.checked,
+                    })
+                  }
+                />
+                <span>Bordões do Mickey no sorteio (com a voz dele)</span>
+              </label>
+
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
                   checked={speechSettings.useNicknames}
                   onChange={(e) =>
                     onUpdateSpeechSettings({
@@ -354,7 +261,85 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               </label>
             </div>
 
-            {/* 2.0. Minha Voz Gravada */}
+        {speechSettings.voiceSource === 'character' && characterStatus?.state === 'generating' && (
+          <div className="neural-progress-box">
+            <div className="neural-progress-text">{characterStatus.message}</div>
+          </div>
+        )}
+        {speechSettings.voiceSource === 'character' &&
+          characterStatus?.state === 'error' &&
+          characterStatus.message && <div className="neural-error-note">{characterStatus.message}</div>}
+
+        <Accordion title="Personagens" {...sub('personagens')}>
+            <div className="voice-group-block">
+              <div className="voice-group-title">
+                <Sparkles size={15} />
+                <strong>Personagens Reais em PT-BR (Mickey, Pateta, Donald, Silvio e Dercy)</strong>
+                <span className="voice-group-badge">
+                  {hasFishApiKey ? '✓ Fish Audio conectada' : 'Ouvir amostras e conectar chave grátis'}
+                </span>
+              </div>
+              <div className="voice-cards-grid">
+                {CHARACTER_VOICE_MODELS.map((char) => {
+                  const selected =
+                    speechSettings.voiceSource === 'character' &&
+                    speechSettings.characterVoiceId === char.id;
+                  const nextForChar: SpeechSettings = {
+                    ...speechSettings,
+                    enabled: true,
+                    voiceSource: 'character',
+                    characterVoiceId: char.id,
+                  };
+                  return (
+                    <div
+                      key={char.id}
+                      className={`voice-choice-card ${selected ? 'is-selected' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="voice-choice-main"
+                        onClick={() => {
+                          if (!hasFishApiKey) {
+                            onPlaySample(char.sampleAudioUrl);
+                            onOpenCharacterModal(char.id);
+                          } else {
+                            onUpdateSpeechSettings(nextForChar);
+                          }
+                        }}
+                      >
+                        <div className="preset-card-top">
+                          <strong>
+                            {char.emoji} {char.name}
+                          </strong>
+                          {selected && <Check size={16} />}
+                        </div>
+                        <span>{char.description}</span>
+                      </button>
+                      <div className="voice-choice-actions">
+                        <button
+                          type="button"
+                          className="btn-mini btn-mini-accent"
+                          onClick={() => {
+                            if (!hasFishApiKey) {
+                              onPlaySample(char.sampleAudioUrl);
+                              onOpenCharacterModal(char.id);
+                            } else {
+                              onUpdateSpeechSettings(nextForChar);
+                              onTestVoice(nextForChar);
+                            }
+                          }}
+                        >
+                          <Volume2 size={14} /> {hasFishApiKey ? 'Ouvir' : 'Amostra / Ativar'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+        </Accordion>
+
+        <Accordion title="Minha voz gravada" {...sub('minha')}>
             <div className="voice-group-block">
               <div className="voice-group-title">
                 <Mic size={15} />
@@ -395,7 +380,6 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                     type="button"
                     className="btn-mini btn-mini-accent"
                     onClick={() => {
-                      onClose();
                       onOpenRecorder();
                     }}
                   >
@@ -404,76 +388,9 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                 </div>
               </div>
             </div>
+        </Accordion>
 
-            {/* 2.0b. Vozes Reais de Personagens (Mickey, Pateta e Pato Donald em PT-BR) */}
-            <div className="voice-group-block">
-              <div className="voice-group-title">
-                <Sparkles size={15} />
-                <strong>Personagens Reais em PT-BR (Mickey, Pateta, Donald, Silvio e Dercy)</strong>
-                <span className="voice-group-badge">
-                  {hasFishApiKey ? '✓ Fish Audio conectada' : 'Ouvir amostras e conectar chave grátis'}
-                </span>
-              </div>
-              <div className="voice-cards-grid">
-                {CHARACTER_VOICE_MODELS.map((char) => {
-                  const selected =
-                    speechSettings.voiceSource === 'character' &&
-                    speechSettings.characterVoiceId === char.id;
-                  const nextForChar: SpeechSettings = {
-                    ...speechSettings,
-                    enabled: true,
-                    voiceSource: 'character',
-                    characterVoiceId: char.id,
-                  };
-                  return (
-                    <div
-                      key={char.id}
-                      className={`voice-choice-card ${selected ? 'is-selected' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        className="voice-choice-main"
-                        onClick={() => {
-                          if (!hasFishApiKey) {
-                            onClose();
-                            onOpenCharacterModal(char.id);
-                          } else {
-                            onUpdateSpeechSettings(nextForChar);
-                          }
-                        }}
-                      >
-                        <div className="preset-card-top">
-                          <strong>
-                            {char.emoji} {char.name}
-                          </strong>
-                          {selected && <Check size={16} />}
-                        </div>
-                        <span>{char.description}</span>
-                      </button>
-                      <div className="voice-choice-actions">
-                        <button
-                          type="button"
-                          className="btn-mini btn-mini-accent"
-                          onClick={() => {
-                            if (!hasFishApiKey) {
-                              onClose();
-                              onOpenCharacterModal(char.id);
-                            } else {
-                              onUpdateSpeechSettings(nextForChar);
-                              onTestVoice(nextForChar);
-                            }
-                          }}
-                        >
-                          <Volume2 size={14} /> {hasFishApiKey ? 'Ouvir' : 'Amostra / Ativar'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2A. Vozes Neurais IA (Piper WebAssembly) */}
+        <Accordion title="Vozes IA brasileiras" {...sub('ia')}>
             <div className="voice-group-block">
               <div className="voice-group-title">
                 <Sparkles size={15} />
@@ -567,8 +484,9 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                   </div>
                 )}
             </div>
+        </Accordion>
 
-            {/* 2B. Perfis de Locutor Instantâneos */}
+        <Accordion title="Locutores prontos" {...sub('locutores')}>
             <div className="voice-group-block">
               <div className="voice-group-title">
                 <strong>Perfis de Locutor Instantâneos (sem download)</strong>
@@ -618,8 +536,9 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                 })}
               </div>
             </div>
+        </Accordion>
 
-            {/* 2C. Voz brasileira específica instalada no Windows / Navegador */}
+        <Accordion title="Ajustes da fala (velocidade, tom, volume)" {...sub('ajustes')}>
             <div className="form-row-two">
               <div className="form-field">
                 <div className="field-header-inline">
@@ -748,26 +667,185 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                 Dica: no Microsoft Edge, também aparecem vozes extras gratuitas da Microsoft (Francisca, Antônio e Thalita).
               </span>
             </div>
-          </section>
+        </Accordion>
 
-          {/* SEÇÃO 3: Repetir Todos com Pausa e Animação */}
-          <section className="config-section">
-            <h3 className="config-section-title">
-              <Clock size={18} /> 3. Pausa do &quot;Repetir Todos&quot; e Globo
-            </h3>
+        <Accordion title="Conta Fish Audio" icon={<KeyRound size={16} />} summary={hasFishApiKey ? 'Conectada' : 'Sem chave'} {...sub('fish')}>
+          <FishAudioSettings
+            selectedCharacterId={fishCharacterId}
+            fishConfig={fishConfig}
+            fishAudio={fishAudio}
+            playbackStatus={characterStatus}
+            speechVolume={speechSettings.volume}
+            onSaveFishConfig={onSaveFishConfig}
+            onTestRealCharacter={onTestRealCharacter}
+          />
+        </Accordion>
+      </Accordion>
 
-            <div className="form-row-two">
+      <Accordion
+        title="Cartela e faixa de números"
+        icon={<Grid3x3 size={18} />}
+        summary={`${config.minNumber} a ${config.maxNumber} · ${config.cardNumbersCount} números`}
+        open={openSection === 'cartela'}
+        onToggle={toggle('cartela')}
+      >
+            <p className="config-help">
+              Escolha o tipo de cartela que os participantes compraram ou informe a faixa exata de números (1 a 75, 0 a 75, 0 a 100 ou personalizado).
+            </p>
+
+            <div className="preset-grid">
+              {BINGO_PRESETS.map((preset) => {
+                const isSelected =
+                  draft.minNumber === preset.config.minNumber &&
+                  draft.maxNumber === preset.config.maxNumber;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`preset-card ${isSelected ? 'is-selected' : ''}`}
+                    onClick={() => handleSelectPreset(preset.id)}
+                  >
+                    <div className="preset-card-top">
+                      <strong>{preset.name}</strong>
+                      {isSelected && <Check size={16} />}
+                    </div>
+                    <span>{preset.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="sub-panel">
+              <label className="field-label">
+                Quantos números tem a cartela comprada?
+              </label>
+              <div className="card-size-pills">
+                {CARD_SIZE_QUICK_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.count}
+                    type="button"
+                    className={`pill-btn ${draft.cardNumbersCount === opt.count ? 'is-active' : ''}`}
+                    onClick={() => handleSelectCardSize(opt.count, opt.suggestedRange)}
+                    title={opt.hint}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+                <label className="inline-number-field">
+                  <span>Outro:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={totalBalls}
+                    value={draft.cardNumbersCount}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        cardNumbersCount: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="custom-range-grid">
               <label className="form-field">
-                <span>Pausa entre números ao repetir todos: {repeatPauseSeconds} segundos</span>
+                <span>Número inicial (mín.)</span>
                 <input
-                  type="range"
-                  min={1}
-                  max={12}
-                  step={1}
-                  value={repeatPauseSeconds}
-                  onChange={(e) => onChangeRepeatPause(Number(e.target.value))}
+                  type="number"
+                  min={0}
+                  max={99}
+                  value={draft.minNumber}
+                  onChange={(e) => {
+                    const val = Math.max(0, Math.min(99, Number(e.target.value) || 0));
+                    setDraft((prev) => ({
+                      ...prev,
+                      presetId: 'custom',
+                      minNumber: val,
+                      maxNumber: Math.max(val + 1, prev.maxNumber),
+                    }));
+                    setConfirmReset(false);
+                  }}
                 />
               </label>
+
+              <label className="form-field">
+                <span>Número final (máx.)</span>
+                <input
+                  type="number"
+                  min={draft.minNumber + 1}
+                  max={100}
+                  value={draft.maxNumber}
+                  onChange={(e) => {
+                    const val = Math.max(draft.minNumber + 1, Math.min(100, Number(e.target.value) || 75));
+                    setDraft((prev) => ({
+                      ...prev,
+                      presetId: 'custom',
+                      maxNumber: val,
+                      useBingoLetters: false,
+                    }));
+                    setConfirmReset(false);
+                  }}
+                />
+              </label>
+
+              <div className="toggle-column">
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={draft.minNumber === 0}
+                    onChange={(e) => handleToggleZero(e.target.checked)}
+                  />
+                  <span>Incluir bolinha 0 (zero)</span>
+                </label>
+
+                <p className="config-note-inline">
+                  A cartela do sorteador exibe apenas linhas e números e a voz canta somente os números (sem letras).
+                </p>
+              </div>
+            </div>
+
+            {confirmReset && (
+              <div className="warning-banner">
+                <strong>Atenção:</strong> mudar a faixa de bolinhas de{' '}
+                {config.minNumber}–{config.maxNumber} para {draft.minNumber}–{draft.maxNumber} vai
+                iniciar uma nova rodada limpa. Clique novamente em{' '}
+                <strong>Confirmar e Aplicar Cartela</strong> para continuar.
+              </div>
+            )}
+
+        <div className="settings-apply-row">
+          <span>
+            Resumo: <strong>{totalBalls} bolinhas</strong> ({draft.minNumber} a {draft.maxNumber}) · Cartela de{' '}
+            <strong>{draft.cardNumbersCount} números</strong>
+          </span>
+          <button type="button" className="btn btn-primary" onClick={handleSaveBoardConfig}>
+            {confirmReset ? 'Confirmar e Aplicar Cartela' : 'Aplicar Configuração'}
+          </button>
+        </div>
+      </Accordion>
+
+      <Accordion
+        title="Repetir todos e globo"
+        icon={<Clock size={18} />}
+        summary={`Pausa de ${repeatPauseSeconds}s`}
+        open={openSection === 'repetir'}
+        onToggle={toggle('repetir')}
+      >
+        <span className="field-label">Pausa entre os números (tempo para anotar)</span>
+        <div className="pause-pills">
+          {PAUSE_QUICK_OPTIONS.map((sec) => (
+            <button
+              key={sec}
+              type="button"
+              className={`pause-pill ${repeatPauseSeconds === sec ? 'is-active' : ''}`}
+              onClick={() => onChangeRepeatPause(sec)}
+            >
+              {sec}s
+            </button>
+          ))}
+        </div>
 
               <label className="form-field">
                 <span>Ordem ao repetir todos</span>
@@ -779,7 +857,6 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
                   <option value="draw-order">Ordem em que as bolinhas saíram</option>
                 </select>
               </label>
-            </div>
 
             <label className="checkbox-row">
               <input
@@ -789,24 +866,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               />
               <span>Giro rápido do globo (0,5s em vez de 1,3s)</span>
             </label>
-          </section>
-        </div>
-
-        <div className="modal-footer">
-          <div className="modal-footer-summary">
-            Resumo: <strong>{totalBalls} bolinhas</strong> ({draft.minNumber} a {draft.maxNumber}) · Cartela de{' '}
-            <strong>{draft.cardNumbersCount} números</strong>
-          </div>
-          <div className="modal-footer-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
-              Fechar
-            </button>
-            <button type="button" className="btn btn-primary" onClick={handleSaveBoardConfig}>
-              {confirmReset ? 'Confirmar e Aplicar Cartela' : 'Aplicar Configuração'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+      </Accordion>
+    </section>
   );
 };
