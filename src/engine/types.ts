@@ -65,7 +65,7 @@ export type SpeechStyle = 'clear-digits' | 'classic' | 'number-only';
 
 export type VoiceSourceType = 'profile' | 'system' | 'neural' | 'recorded' | 'character';
 
-export type CharacterVoiceId = 'mickey' | 'pateta' | 'donald' | 'silvio' | 'dercy';
+export type CharacterVoiceId = 'mickey' | 'pateta' | 'donald' | 'silvio' | 'dercy' | 'scooby' | 'salsicha' | 'cid' | 'patinhas' | 'alvin' | 'simon' | 'theodore' | 'xaropinho' | 'chacrinha';
 
 export type VoiceProfileId =
   | 'clara-idosos'
@@ -125,6 +125,17 @@ export interface SpeechSettings {
   /** Liga os trechos gravados e as frases do Silvio Santos nos momentos do jogo. */
   silvioBordoes: boolean;
   mickeyBordoes: boolean;
+  scoobyBordoes: boolean;
+  salsichaBordoes: boolean;
+  cidBordoes: boolean;
+  /** Bordões do Tio Patinhas e dos Esquilos. */
+  turmaBordoes: boolean;
+  /** Cada bola cantada por um personagem sorteado. */
+  randomVoices: boolean;
+  /** Quem entra no modo aleatório (sem valor = todos). */
+  randomPool?: CharacterVoiceId[];
+  /** Velocidade guardada para cada voz. */
+  rateByVoice?: Record<string, number>;
 }
 
 export type RepeatAllOrder = 'ascending' | 'draw-order';

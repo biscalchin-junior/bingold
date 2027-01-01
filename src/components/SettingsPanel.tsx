@@ -17,6 +17,7 @@ import {
   NEURAL_VOICES,
   VOICE_PROFILES,
   applyVoiceProfile,
+  rateFor,
   type CharacterVoiceId,
   type RecordedCoverage,
 } from '../engine';
@@ -30,6 +31,7 @@ import type {
 } from '../engine/types';
 import type { CharacterPlaybackStatus, FishAudioConfig, FishAudioEngine } from '../engine';
 import { Accordion } from './Accordion';
+import { SpeedControl } from './SpeedControl';
 import { FishAudioSettings } from './FishAudioSettings';
 
 export type SettingsSection = 'voz' | 'cartela' | 'repetir';
@@ -38,6 +40,7 @@ type VoiceSection = 'personagens' | 'minha' | 'ia' | 'locutores' | 'ajustes' | '
 const PAUSE_QUICK_OPTIONS = [2, 3, 4, 5, 6, 8, 10, 12];
 
 interface SettingsPanelProps {
+  onChangeRate: (voice: SpeechSettings, rate: number) => void;
   openSection: SettingsSection | null;
   onOpenSection: (section: SettingsSection | null) => void;
   /** Aumenta quando alguém pede a configuração da Fish Audio (abre a subseção). */
@@ -75,6 +78,7 @@ interface SettingsPanelProps {
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   openSection,
   onOpenSection,
+  onChangeRate,
   fishRequest,
   fishCharacterId,
   fishConfig,
@@ -176,6 +180,20 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         ? 'Agudo'
         : 'Normal';
 
+  const speed = (voice: SpeechSettings) => (
+    <SpeedControl rate={rateFor(speechSettings, voice)} onChange={(rate) => onChangeRate(voice, rate)} />
+  );
+
+  const allIds = CHARACTER_VOICE_MODELS.map((c) => c.id);
+  const inPool = (id: CharacterVoiceId) => speechSettings.randomPool?.includes(id) ?? true;
+  const poolSize = allIds.filter(inPool).length;
+  const setPool = (randomPool: CharacterVoiceId[] | undefined) =>
+    onUpdateSpeechSettings({ ...speechSettings, randomPool });
+  const togglePool = (id: CharacterVoiceId) => {
+    const next = allIds.filter((other) => (other === id ? !inPool(id) : inPool(other)));
+    setPool(next.length === allIds.length ? undefined : next);
+  };
+
   const toggle = (section: SettingsSection) => () =>
     onOpenSection(openSection === section ? null : section);
   const sub = (section: VoiceSection) => ({
@@ -249,6 +267,62 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               <label className="checkbox-row">
                 <input
                   type="checkbox"
+                  checked={speechSettings.scoobyBordoes}
+                  onChange={(e) =>
+                    onUpdateSpeechSettings({
+                      ...speechSettings,
+                      scoobyBordoes: e.target.checked,
+                    })
+                  }
+                />
+                <span>Bordões do Scooby-Doo no sorteio (com a voz dele)</span>
+              </label>
+
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={speechSettings.salsichaBordoes}
+                  onChange={(e) =>
+                    onUpdateSpeechSettings({
+                      ...speechSettings,
+                      salsichaBordoes: e.target.checked,
+                    })
+                  }
+                />
+                <span>Bordões do Salsicha no sorteio (com a voz dele)</span>
+              </label>
+
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={speechSettings.cidBordoes}
+                  onChange={(e) =>
+                    onUpdateSpeechSettings({
+                      ...speechSettings,
+                      cidBordoes: e.target.checked,
+                    })
+                  }
+                />
+                <span>Narração solene do Cid Moreira no sorteio (com a voz dele)</span>
+              </label>
+
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={speechSettings.turmaBordoes}
+                  onChange={(e) =>
+                    onUpdateSpeechSettings({
+                      ...speechSettings,
+                      turmaBordoes: e.target.checked,
+                    })
+                  }
+                />
+                <span>Bordões: Pateta, Donald, Patinhas, Esquilos, Xaropinho e Chacrinha no sorteio (com a voz dele)</span>
+              </label>
+
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
                   checked={speechSettings.useNicknames}
                   onChange={(e) =>
                     onUpdateSpeechSettings({
@@ -257,9 +331,43 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     })
                   }
                 />
-                <span>Falar apelidos tradicionais (ex.: 22 dois patinhos)</span>
+                <span>Falar o bordão engraçado de cada número</span>
               </label>
             </div>
+
+        {hasFishApiKey && (
+          <div className="voice-styles">
+            <span className="field-label">
+              Quem entra nas &quot;Vozes Aleatórias&quot; ({poolSize ? `${poolSize} de ${CHARACTER_VOICE_MODELS.length}` : 'nenhum marcado: entram todos'})
+            </span>
+            <div className="character-pills-grid" role="group" aria-label="Personagens do modo aleatório">
+              {CHARACTER_VOICE_MODELS.map((char) => (
+                <button
+                  key={char.id}
+                  type="button"
+                  className={`character-pill ${inPool(char.id) ? 'is-active' : ''}`}
+                  aria-pressed={inPool(char.id)}
+                  onClick={() => togglePool(char.id)}
+                >
+                  <span aria-hidden="true">{char.emoji}</span>
+                  <span>{char.shortName}</span>
+                </button>
+              ))}
+            </div>
+            <div className="pause-pills">
+              <button type="button" className="pause-pill" onClick={() => setPool(undefined)}>
+                Marcar todos
+              </button>
+              <button type="button" className="pause-pill" onClick={() => setPool([])}>
+                Desmarcar todos
+              </button>
+            </div>
+          </div>
+        )}
+
+        <a className="btn btn-secondary" href="/escolher-vozes.html" target="_blank" rel="noreferrer">
+          Ouvir e escolher a voz de cada personagem
+        </a>
 
         {speechSettings.voiceSource === 'character' && characterStatus?.state === 'generating' && (
           <div className="neural-progress-box">
@@ -274,7 +382,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <div className="voice-group-block">
               <div className="voice-group-title">
                 <Sparkles size={15} />
-                <strong>Personagens Reais em PT-BR (Mickey, Pateta, Donald, Silvio e Dercy)</strong>
+                <strong>Personagens Reais em PT-BR</strong>
                 <span className="voice-group-badge">
                   {hasFishApiKey ? '✓ Fish Audio conectada' : 'Ouvir amostras e conectar chave grátis'}
                 </span>
@@ -332,6 +440,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           <Volume2 size={14} /> {hasFishApiKey ? 'Ouvir' : 'Amostra / Ativar'}
                         </button>
                       </div>
+                      {speed(nextForChar)}
                     </div>
                   );
                 })}
@@ -386,6 +495,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     <Mic size={14} /> Abrir Gravador
                   </button>
                 </div>
+                {speed({ ...speechSettings, voiceSource: 'recorded' })}
               </div>
             </div>
         </Accordion>
@@ -462,6 +572,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           Ouvir
                         </button>
                       </div>
+                      {speed(nextForThis)}
                     </div>
                   );
                 })}
@@ -531,6 +642,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           Ouvir
                         </button>
                       </div>
+                      {speed(nextForProfile)}
                     </div>
                   );
                 })}
@@ -538,7 +650,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </div>
         </Accordion>
 
-        <Accordion title="Ajustes da fala (velocidade, tom, volume)" {...sub('ajustes')}>
+        <Accordion title="Ajustes da fala (tom, volume, estilo)" {...sub('ajustes')}>
             <div className="form-row-two">
               <div className="form-field">
                 <div className="field-header-inline">
@@ -602,23 +714,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </div>
 
             {/* Sliders: Velocidade, Tom (Grave <-> Agudo) e Volume */}
-            <div className="form-row-three">
-              <label className="form-field">
-                <span>Velocidade: {speechSettings.rate.toFixed(2)}×</span>
-                <input
-                  type="range"
-                  min={0.6}
-                  max={1.35}
-                  step={0.05}
-                  value={speechSettings.rate}
-                  onChange={(e) =>
-                    onUpdateSpeechSettings({
-                      ...speechSettings,
-                      rate: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
+            {speechSettings.voiceSource === 'system' && speed(speechSettings)}
+
+            <div className="form-row-two">
 
               <label className="form-field">
                 <span>

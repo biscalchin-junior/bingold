@@ -63,6 +63,22 @@ export function createNumberPool(minNumber: number, maxNumber: number): number[]
 }
 
 /**
+ * Bola inventada para o teste de voz: número aleatório da faixa, sem mexer no jogo.
+ * A ordem também é sorteada, para o teste às vezes trazer os bordões gravados.
+ */
+export function randomTestBall(config: BingoConfig, rng: RandomFloatFn = secureRandomFloat): BingoBall {
+  const total = config.maxNumber - config.minNumber + 1;
+  const number = config.minNumber + Math.floor(rng() * total);
+  return {
+    number,
+    letter: getBingoLetter(number, config),
+    color: getBallColor(number, config),
+    order: 1 + Math.floor(rng() * total),
+    drawnAt: Date.now(),
+  };
+}
+
+/**
  * Motor Principal de Serviço do Bingold.
  * Reúne as melhores práticas dos motores de bingo open-source do GitHub:
  * - Embaralhamento Fisher-Yates imparcial com Web Crypto API
@@ -250,6 +266,21 @@ export class BingoEngine {
 
   isFinished(): boolean {
     return this.state.remainingPool.length === 0;
+  }
+
+  /** As próximas bolas que vão sair, sem sortear: serve para gerar o áudio antes. */
+  peekNext(count: number): BingoBall[] {
+    const { remainingPool, drawnBalls, config } = this.state;
+    return remainingPool
+      .slice(-count)
+      .reverse()
+      .map((number, i) => ({
+        number,
+        letter: getBingoLetter(number, config),
+        color: getBallColor(number, config),
+        order: drawnBalls.length + 1 + i,
+        drawnAt: 0,
+      }));
   }
 
   /**

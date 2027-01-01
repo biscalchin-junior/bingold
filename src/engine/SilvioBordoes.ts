@@ -22,7 +22,18 @@ export const SILVIO_CLIP_EVERY = 5;
 /** Corta o bordão antes do número, para não atrasar o sorteio automático. */
 export const SILVIO_DRAW_CLIP_MAX_MS = 3500;
 
-const PHRASES = ['Ma ôe!', 'Olha só!', 'Vamos lá!', 'É, tá bom!', 'Ritmo de festa!'];
+const PHRASES = [
+  'Ma ôe!',
+  'Ma ôe, olha só!',
+  'Quem quer dinheiro?',
+  'É bom ou não é?',
+  'Olha o aviãozinho!',
+  'Está certo disso?',
+  'Vem pra cá, vem pra cá!',
+  'É com você, Lombardi!',
+  'Rá, rá! Ri, ri!',
+  'Bem bolado, bem bolada!',
+];
 
 /** Frase fixa por número, para o áudio gerado ser reaproveitado do cache offline. */
 export function silvioPhrase(number: number): string {

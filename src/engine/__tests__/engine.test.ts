@@ -1,3 +1,8 @@
+import { voiceText } from '../FishAudioEngine';
+import { RandomVoices } from '../RandomVoices';
+import { randomTestBall } from '../BingoEngine';
+import { BINGO_NICKNAMES_PT_BR } from '../SpeechService';
+import { applyVoiceRate, setVoiceRate } from '../VoiceRate';
 import { speakableText } from '../FishAudioEngine';
 import { mickeyPhrase } from '../MickeyBordoes';
 import { describe, expect, it, vi } from 'vitest';
@@ -392,14 +397,23 @@ describe('CustomVoiceStore (Minha Voz Gravada)', () => {
   });
 });
 
-describe('FishAudioEngine (Vozes reais PT-BR de Mickey, Pateta, Pato Donald, Silvio Santos e Dercy)', () => {
-  it('expõe modelos neurais reais PT-BR com amostra pública para os 5 personagens', () => {
+describe('FishAudioEngine (Vozes reais PT-BR de Mickey, Pateta, Pato Donald, Silvio Santos, Dercy, Scooby, Salsicha, Cid, Patinhas, Esquilos, Xaropinho e Chacrinha)', () => {
+  it('expõe modelos neurais reais PT-BR com amostra pública para os 14 personagens', () => {
     expect(CHARACTER_VOICE_MODELS.map((m) => m.id)).toEqual([
       'mickey',
       'pateta',
       'donald',
       'silvio',
       'dercy',
+      'scooby',
+      'salsicha',
+      'cid',
+      'patinhas',
+      'alvin',
+      'simon',
+      'theodore',
+      'xaropinho',
+      'chacrinha',
     ]);
     for (const model of CHARACTER_VOICE_MODELS) {
       expect(model.defaultReferenceId.length).toBeGreaterThanOrEqual(20);
@@ -485,7 +499,86 @@ describe('bordões do Mickey', () => {
 
 describe('texto enviado às vozes de personagem', () => {
   it('não leva ponto, para a voz não falar "ponto"', () => {
-    expect(speakableText('Número 34. três, quatro.')).toBe('Número 34, três, quatro!');
-    expect(speakableText('Número 7. Que saco!')).toBe('Número 7, Que saco!');
+    expect(speakableText('Número 34. três, quatro.')).toBe('Número 34; três, quatro!');
+    expect(speakableText('Número 7. Que saco!')).toBe('Número 7; Que saco!');
+  });
+});
+
+describe('velocidade por voz', () => {
+  it('cada voz lembra a velocidade que o operador deixou', () => {
+    const base = { ...DEFAULT_SPEECH_SETTINGS, voiceSource: 'character' as const };
+    const dercy = setVoiceRate({ ...base, characterVoiceId: 'dercy' }, 1.2);
+    const mickey = applyVoiceRate(dercy, { ...dercy, characterVoiceId: 'mickey' });
+    expect(mickey.rate).toBe(1);
+    const back = applyVoiceRate(setVoiceRate(mickey, 0.9), { ...mickey, characterVoiceId: 'dercy' });
+    expect(back.rate).toBe(1.2);
+    expect(back.rateByVoice?.['character:mickey']).toBe(0.9);
+  });
+});
+
+describe('bordão de cada número', () => {
+  it('existe de 0 a 100, sem a palavra vetada', () => {
+    for (let n = 0; n <= 100; n++) expect(BINGO_NICKNAMES_PT_BR[n]).toBeTruthy();
+    expect(Object.values(BINGO_NICKNAMES_PT_BR).join(' ')).not.toMatch(/desgra/i);
+  });
+});
+
+describe('chamada aleatória do teste de voz', () => {
+  it('fica sempre dentro da faixa da cartela', () => {
+    const config = { ...DEFAULT_BINGO_CONFIG, minNumber: 1, maxNumber: 75 };
+    expect(randomTestBall(config, () => 0).number).toBe(1);
+    expect(randomTestBall(config, () => 0.9999).number).toBe(75);
+  });
+});
+
+describe('vozes aleatórias', () => {
+  it('não repete o personagem seguido e repete o número com a mesma voz', () => {
+    const voices = new RandomVoices(() => 0);
+    const on = { ...DEFAULT_SPEECH_SETTINGS, randomVoices: true };
+    const ball = (number: number) => ({ ...randomTestBall(DEFAULT_BINGO_CONFIG, () => 0), number });
+    const first = voices.forDraw(ball(10), on);
+    const second = voices.forDraw(ball(11), on);
+    expect(first.voiceSource).toBe('character');
+    expect(second.characterVoiceId).not.toBe(first.characterVoiceId);
+    expect(voices.forRepeat(ball(10), on).characterVoiceId).toBe(first.characterVoiceId);
+    expect(voices.forDraw(ball(12), DEFAULT_SPEECH_SETTINGS)).toBe(DEFAULT_SPEECH_SETTINGS);
+  });
+});
+
+describe('preparar o áudio antes do sorteio', () => {
+  it('mostra as próximas bolas sem sortear e usa nelas a voz já decidida', () => {
+    const engine = new BingoEngine();
+    const next = engine.peekNext(3);
+    expect(engine.getDrawnCount()).toBe(0);
+    const voices = new RandomVoices(() => 0.5);
+    const on = { ...DEFAULT_SPEECH_SETTINGS, randomVoices: true };
+    const planned = voices.preview(next, on);
+    for (let i = 0; i < next.length; i++) {
+      const ball = engine.drawNext()!;
+      expect(ball.number).toBe(next[i].number);
+      expect(voices.forDraw(ball, on).characterVoiceId).toBe(planned[i].characterVoiceId);
+    }
+  });
+});
+
+describe('emoção enviada à voz', () => {
+  it('vai entre colchetes antes da frase, em todo personagem', () => {
+    for (const model of CHARACTER_VOICE_MODELS) {
+      expect(model.style).toBeTruthy();
+      expect(voiceText('Número 7.', model.id)).toBe(`[${model.style}] Número 7!`);
+    }
+  });
+});
+
+describe('escolher quem entra no modo aleatório', () => {
+  it('só usa os marcados, mesmo com um só', () => {
+    const voices = new RandomVoices(() => 0.9);
+    const ball = (number: number) => ({ ...randomTestBall(DEFAULT_BINGO_CONFIG, () => 0), number });
+    const two = { ...DEFAULT_SPEECH_SETTINGS, randomVoices: true, randomPool: ['mickey' as const, 'cid' as const] };
+    const used = [1, 2, 3, 4].map((n) => voices.forDraw(ball(n), two).characterVoiceId);
+    expect(new Set(used)).toEqual(new Set(['mickey', 'cid']));
+    const one = { ...two, randomPool: ['dercy' as const] };
+    expect(voices.forDraw(ball(5), one).characterVoiceId).toBe('dercy');
+    expect(voices.forDraw(ball(6), one).characterVoiceId).toBe('dercy');
   });
 });

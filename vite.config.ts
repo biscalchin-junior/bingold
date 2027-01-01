@@ -131,6 +131,8 @@ function bingoldBackendPlugin(): Plugin {
               text,
               reference_id: referenceId,
               format: 'mp3',
+              mp3_bitrate: 192,
+              latency: 'normal',
             }),
           });
 

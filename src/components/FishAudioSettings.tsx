@@ -59,6 +59,7 @@ export const FishAudioSettings: React.FC<FishAudioSettingsProps> = ({
   }, [fishConfig]);
 
   const buildDraftConfig = (): FishAudioConfig => ({
+    ...fishConfig,
     apiKey: apiKeyInput.trim(),
     model: modelTier,
     referenceOverrides: { ...overrides },
@@ -184,7 +185,7 @@ export const FishAudioSettings: React.FC<FishAudioSettingsProps> = ({
                 onClick={() => onTestRealCharacter(activeChar, handleSave())}
               >
                 <Volume2 size={18} />
-                Salvar e Testar &quot;Número 44&quot; com {activeModelObj.emoji}{' '}
+                Salvar e testar uma chamada com {activeModelObj.emoji}{' '}
                 {activeModelObj.shortName}
               </button>
             </div>
@@ -251,6 +252,7 @@ export const FishAudioSettings: React.FC<FishAudioSettingsProps> = ({
                           const nextOverrides = { ...overrides, [activeChar]: item.id };
                           setOverrides(nextOverrides);
                           onSaveFishConfig({
+                            ...fishConfig,
                             apiKey: apiKeyInput.trim(),
                             model: modelTier,
                             referenceOverrides: nextOverrides,

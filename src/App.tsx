@@ -5,6 +5,7 @@ import {
   VolumeX,
   Repeat,
   RotateCcw,
+  Shuffle,
   Undo2,
   Sliders,
   Eye,
@@ -39,7 +40,13 @@ import {
   type RepeatAllSnapshot,
   type SpeechSettings,
   type ThemeMode,
+  applyVoiceRate,
+  setRateFor,
+  randomTestBall,
+  RandomVoices,
+  voiceKey,
 } from './engine';
+import { useFitScreen } from './hooks/useFitScreen';
 import { BingoGlobe } from './components/BingoGlobe';
 import { BallSpotlight } from './components/BallSpotlight';
 import { BingoBoard } from './components/BingoBoard';
@@ -141,6 +148,8 @@ export function App() {
   const [isAutoDraw, setIsAutoDraw] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const randomVoicesRef = useRef(new RandomVoices());
+
   const speechSettingsRef = useRef(speechSettings);
   speechSettingsRef.current = speechSettings;
 
@@ -162,7 +171,8 @@ export function App() {
   if (!repeatControllerRef.current) {
     repeatControllerRef.current = new RepeatAllController(
       {
-        speakBall: (ball) => speechRef.current!.speakBall(ball, speechSettingsRef.current),
+        speakBall: (ball) =>
+          speechRef.current!.speakBall(ball, randomVoicesRef.current.forRepeat(ball, speechSettingsRef.current)),
         cancelSpeech: () => speechRef.current!.cancel(),
         onBeforeBall: () => {
           sfxRef.current!.playRepeatCue();
@@ -227,6 +237,15 @@ export function App() {
       if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     };
   }, [showToast]);
+
+  // A página "escolher vozes" grava a escolha; a tela do bingo recarrega sozinha
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'bingold_fish_audio_cfg_v1') setFishConfig(loadFishAudioConfig());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   useEffect(() => {
     speechRef.current!.setFishConfig(fishConfig);
@@ -297,7 +316,10 @@ export function App() {
       if (drawn) {
         setPulseKey((k) => k + 1);
         sfxRef.current!.playBallReveal();
-        void speechRef.current!.speakDrawnBall(drawn, speechSettingsRef.current);
+        void speechRef.current!.speakDrawnBall(
+          drawn,
+          randomVoicesRef.current.forDraw(drawn, speechSettingsRef.current)
+        );
       }
       if (engine.isFinished()) {
         setIsAutoDraw(false);
@@ -314,7 +336,7 @@ export function App() {
     }
     setPulseKey((k) => k + 1);
     sfxRef.current!.playRepeatCue();
-    void speechRef.current!.speakBall(lastBall, speechSettingsRef.current);
+    void speechRef.current!.speakBall(lastBall, randomVoicesRef.current.forRepeat(lastBall, speechSettingsRef.current));
   }, [lastBall, isRepeatingAll, stopRepeatAll]);
 
   // AÇÃO: REPETIR UM NÚMERO ESPECÍFICO CLICADO NA CARTELA
@@ -324,7 +346,7 @@ export function App() {
         stopRepeatAll();
       }
       sfxRef.current!.playRepeatCue();
-      void speechRef.current!.speakBall(ball, speechSettingsRef.current);
+      void speechRef.current!.speakBall(ball, randomVoicesRef.current.forRepeat(ball, speechSettingsRef.current));
       showToast(`Repetindo número ${ball.number}`);
     },
     [isRepeatingAll, stopRepeatAll, showToast]
@@ -373,6 +395,35 @@ export function App() {
     setUiPrefs((prev) => ({ ...prev, repeatOrder: order }));
     repeatControllerRef.current!.setOrder(order);
   }, []);
+
+  // Deixa prontos os áudios das próximas bolas, para a voz sair sem atraso
+  useEffect(() => {
+    if (!speechSettings.enabled || !fishConfig.apiKey.trim()) return;
+    if (!speechSettings.randomVoices && speechSettings.voiceSource !== 'character') return;
+    let stale = false;
+    const engine = engineRef.current!;
+    const speech = speechRef.current!;
+    const voices = randomVoicesRef.current;
+    const upcoming = engine.peekNext(3);
+    const upcomingSettings = voices.preview(upcoming, speechSettings);
+    const last = engine.getLastDrawn();
+
+    void (async () => {
+      // Espera um instante: arrastar a barra de velocidade não dispara vários pedidos
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      for (let i = 0; i < upcoming.length && !stale; i++) {
+        await speech.prepareBall(upcoming[i], upcomingSettings[i], 'sorteio');
+      }
+      if (last && !stale) {
+        await speech.prepareBall(last, voices.forRepeat(last, speechSettings), 'repetir');
+      }
+    })();
+    return () => {
+      stale = true;
+    };
+  }, [bingoState.drawnBalls, bingoState.roundNumber, speechSettings, fishConfig]);
+
+  useFitScreen(isFullscreen, `${uiPrefs.showBoard}:${bingoState.config.maxNumber - bingoState.config.minNumber}`);
 
   // Sorteio automático opcional
   useEffect(() => {
@@ -511,24 +562,26 @@ export function App() {
     }
   };
 
+  // Trocar de voz traz de volta a velocidade guardada para ela
+  const updateSpeechSettings = useCallback((next: SpeechSettings) => {
+    setSpeechSettings((prev) => {
+      const applied = applyVoiceRate(prev, next);
+      return voiceKey(prev) === voiceKey(applied) ? applied : { ...applied, randomVoices: false };
+    });
+  }, []);
+
   const handleTestVoice = useCallback(
     (override?: SpeechSettings) => {
-      const effectiveSettings = override ?? { ...speechSettings, enabled: true };
-      if (effectiveSettings.voiceSource === 'recorded') {
-        if (lastBall) {
-          void speechRef.current!.speakBall(lastBall, effectiveSettings);
-        } else {
-          void speechRef.current!.customVoice.playClip('word_numero', {
-            rate: effectiveSettings.rate,
-            volume: effectiveSettings.volume,
-          });
-        }
-        return;
-      }
-      // Usa frase neutra de teste na tela principal para nunca confundir os jogadores com um número não sorteado
-      void speechRef.current!.speakText('Alô! Teste de voz do Bingold.', effectiveSettings);
+      const effectiveSettings = override
+        ? applyVoiceRate(speechSettings, override)
+        : { ...speechSettings, enabled: true };
+      // Chamada aleatória, igual à do sorteio; não mexe no jogo
+      void speechRef.current!.speakDrawnBall(
+        randomTestBall(bingoState.config),
+        effectiveSettings
+      );
     },
-    [lastBall, speechSettings]
+    [bingoState.config, speechSettings]
   );
 
   const handlePreloadNeuralVoice = useCallback(
@@ -553,11 +606,9 @@ export function App() {
   );
 
   const handleActivateMyVoice = useCallback(() => {
-    setSpeechSettings((prev) => ({
-      ...prev,
-      enabled: true,
-      voiceSource: 'recorded',
-    }));
+    setSpeechSettings((prev) =>
+      applyVoiceRate(prev, { ...prev, enabled: true, voiceSource: 'recorded' })
+    );
     showToast('Sua voz gravada está ativa para cantar as bolas!');
   }, [showToast]);
 
@@ -873,6 +924,25 @@ export function App() {
                 <Undo2 size={16} />
                 <span>Desfazer</span>
               </button>
+
+              <button
+                type="button"
+                className={`btn-util ${speechSettings.randomVoices ? 'is-auto-on' : ''}`}
+                disabled={!hasFishApiKey}
+                aria-pressed={speechSettings.randomVoices}
+                onClick={() => {
+                  showToast(
+                    speechSettings.randomVoices
+                      ? 'Vozes aleatórias desligadas.'
+                      : 'Vozes aleatórias: cada bola com um personagem!'
+                  );
+                  setSpeechSettings((prev) => ({ ...prev, randomVoices: !prev.randomVoices }));
+                }}
+                title="Cada bola é cantada por um personagem sorteado"
+              >
+                <Shuffle size={16} />
+                <span>{speechSettings.randomVoices ? 'Aleatórias: Sim' : 'Vozes Aleatórias'}</span>
+              </button>
             </div>
           </div>
         </section>
@@ -898,24 +968,20 @@ export function App() {
           characterStatus={characterStatus}
           onSaveFishConfig={setFishConfig}
           onTestRealCharacter={(charId, cfg) => {
-            speechRef.current!.setFishConfig(cfg);
-            const sampleNumber = bingoState.config.maxNumber >= 44 ? 44 : bingoState.config.maxNumber;
-            const text =
-              speechSettings.style === 'number-only'
-                ? `${sampleNumber}`
-                : speechSettings.style === 'classic'
-                  ? `Número ${sampleNumber}.`
-                  : `Número ${sampleNumber}. quatro, quatro.`;
-            void speechRef.current!.fishAudio.speak(text, charId, cfg, {
-              rate: speechSettings.rate,
-              volume: speechSettings.volume,
-            });
-          }}
+              speechRef.current!.setFishConfig(cfg);
+              handleTestVoice({
+                ...speechSettings,
+                enabled: true,
+                voiceSource: 'character',
+                characterVoiceId: charId,
+              });
+            }}
           config={bingoState.config}
           hasDrawnBalls={bingoState.drawnBalls.length > 0}
           onApplyConfig={handleApplyConfig}
           speechSettings={speechSettings}
-          onUpdateSpeechSettings={setSpeechSettings}
+          onUpdateSpeechSettings={updateSpeechSettings}
+            onChangeRate={(voice, rate) => setSpeechSettings((prev) => setRateFor(prev, voice, rate))}
           voices={voices}
           storedNeuralVoices={storedNeuralVoices}
           neuralProgress={neuralProgress}

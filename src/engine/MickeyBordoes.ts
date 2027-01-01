@@ -8,6 +8,9 @@ const OPENINGS = [
   'Oba!',
   'Puxa vida!',
   'Atenção, amiguinhos!',
+  'Segura essa!',
+  'Olha o que eu achei!',
+  'Tchan-ran!',
 ];
 
 const ENDINGS = [
@@ -18,6 +21,10 @@ const ENDINGS = [
   'Puxa, que sorte!',
   'Vamos nessa!',
   'Uau!',
+  'Anota aí, parceiro!',
+  'Até o Pateta acertou essa!',
+  'Que belezura!',
+  'Marca, marca, marca!',
 ];
 
 export const MICKEY_MOMENTS = {

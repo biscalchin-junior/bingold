@@ -17,6 +17,12 @@ const COMPLAINTS = [
   'Ah, vá lamber sabão!',
   'Eu não aguento mais isso, cacete!',
   'Anota logo, que eu não tenho o dia todo!',
+  'Quem foi que embaralhou essa joça?',
+  'Tá olhando o quê? Marca essa porcaria!',
+  'Se eu perder, eu viro a mesa!',
+  'Minha dentadura quase caiu!',
+  'Larga esse celular, ô peste!',
+  'Ganha logo, que eu quero ir no banheiro!',
 ];
 
 export const DERCY_MOMENTS: Record<DercyMoment, string> = {

@@ -2,6 +2,10 @@ import { PiperNeuralEngine, NEURAL_VOICES } from './PiperNeuralEngine';
 import { CustomVoiceEngine } from './CustomVoiceStore';
 import { DERCY_MOMENTS, dercyComplaint } from './DercyReclamacoes';
 import { MICKEY_MOMENTS, mickeyPhrase } from './MickeyBordoes';
+import { SCOOBY_MOMENTS, scoobyPhrase } from './ScoobyBordoes';
+import { SALSICHA_MOMENTS, salsichaPhrase } from './SalsichaBordoes';
+import { CID_MOMENTS, cidPhrase } from './CidBordoes';
+import { TURMA_BORDOES, turmaPhrase } from './TurmaBordoes';
 import { SILVIO_CLIPS, silvioClipForDraw, silvioPhrase, SILVIO_DRAW_CLIP_MAX_MS, type SilvioMoment } from './SilvioBordoes';
 import {
   CHARACTER_VOICE_MODELS,
@@ -97,6 +101,11 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   soundEffectsEnabled: true,
   silvioBordoes: true,
   mickeyBordoes: true,
+  scoobyBordoes: true,
+  salsichaBordoes: true,
+  cidBordoes: true,
+  turmaBordoes: true,
+  randomVoices: false,
 };
 
 const SPEECH_STORAGE_KEY = 'bingold_speech_settings_v2';
@@ -115,28 +124,110 @@ const DIGIT_WORDS_PT: Record<string, string> = {
 };
 
 /**
- * Apelidos tradicionais do bingo brasileiro (opcionais, ativáveis pelo operador).
+ * Bordão engraçado de cada número, de 0 a 100 (opcional, ativável pelo operador).
  */
 export const BINGO_NICKNAMES_PT_BR: Record<number, string> = {
   0: 'Bola zero, o começo de tudo',
   1: 'Começou o jogo',
+  2: 'Um casalzinho',
+  3: 'Três porquinhos fugindo do lobo',
+  4: 'Quatro pés de cadeira, senta aí',
+  5: 'Cinco dedos, toca aqui',
+  6: 'Meia dúzia, traz o pão',
   7: 'Machadinha',
+  8: 'Quem acertar ganha um biscoito',
+  9: 'Se chover ninguém se move',
   10: 'Craque de bola',
   11: 'Um atrás do outro',
+  12: 'Dúzia de ovos, cuidado pra não quebrar',
   13: 'Número da sorte',
+  14: 'O vizinho pediu açúcar de novo',
   15: 'Menina moça',
+  16: 'Perdi a chinela outra vez',
+  17: 'O cachorro comeu o chiclete',
+  18: 'Já pode lavar a louça',
+  19: 'Quem não anotou que se mexa',
+  20: 'Olha o requinte',
+  21: 'Comeram o pudim, não sobrou nenhum',
   22: 'Dois patinhos na lagoa',
-  24: 'Vinte e quatro',
+  23: 'Acorda que é a sua vez',
+  24: 'O pato caiu no prato',
+  25: 'Alguém viu o meu brinco',
+  26: 'O tio roncou outra vez',
+  27: 'Pintou o sete',
+  28: 'Café com biscoito',
+  29: 'A dentadura se move',
+  30: 'Quem sujou que pinta',
+  31: 'Quem comeu todo o atum',
+  32: 'Deixa o feijão pra depois',
   33: 'Idade de Cristo',
+  34: 'Quem deixou a louça no quarto',
+  35: 'Visita chegando, passa o trinco',
+  36: 'Fala baixo, freguês',
+  37: 'Grudou o chiclete',
+  38: 'Esse bingo tá afoito',
+  39: 'Do sofá ninguém me remove',
+  40: 'Quarentão, já dói as costas',
+  41: 'Barriga roncando de jejum',
+  42: 'O almoço fica pra depois',
+  43: 'Tropeçou outra vez',
+  44: 'Gato no telhado do teatro',
   45: 'Fim do primeiro tempo',
+  46: 'Cochilou, perdeu a vez',
+  47: 'O tio só promete',
+  48: 'Vovô dançando afoito',
+  49: 'Quase lá e ninguém se comove',
   50: 'Meio século',
   51: 'Uma boa ideia',
+  52: 'Arroz com feijão pra nós dois',
+  53: 'O gato miou em japonês',
+  54: 'O controle sumiu no sofá do quarto',
+  55: 'A tia chegou de brinco',
+  56: 'O primo comeu por três',
+  57: 'Cuidado com o tapete',
+  58: 'Lá vem bolo e biscoito',
+  59: 'Espiar o vizinho não resolve',
+  60: 'Sessentão e ainda inteirão',
+  61: 'No bolso não tem nenhum',
+  62: 'Os óculos estão na testa',
+  63: 'A vovó ganhou outra vez',
+  64: 'Meia furada no sapato',
+  65: 'Fila preferencial, com afinco',
   66: 'Meia dúzia dupla',
+  67: 'A tia descobriu a internet',
+  68: 'Calma, não fica afoito',
   69: 'Um pra cima, outro pra baixo',
+  70: 'Setentão dança até sem violão',
+  71: 'Olho no espertinho da mesa',
+  72: 'Primeiro o bingo, a louça depois',
+  73: 'O cunhado pediu emprestado outra vez',
+  74: 'Saiu pastel no prato',
   75: 'Fim da cartela tradicional',
+  76: 'Ninguém mexe, que eu contei três vezes',
+  77: 'Dois machados, sai de baixo',
+  78: 'Pode molhar o biscoito',
+  79: 'A cadeira range quando se move',
+  80: 'Oitentão, mais esperto que a gente',
+  81: 'Rapa a panela que não sobra nenhum',
+  82: 'O cochilo vem depois',
+  83: 'O papagaio falou inglês',
+  84: 'Esconde o brigadeiro do gato',
+  85: 'Dentadura no copo, eu não brinco',
+  86: 'Sumiu a chinela de vocês',
+  87: 'O vovô joga confete',
   88: 'Dois gordinhos',
+  89: 'Quase noventa e ainda se move',
   90: 'A velha',
-  100: 'Centenário, cem!',
+  91: 'Não sobrou pão nenhum',
+  92: 'Feijoada agora, soneca depois',
+  93: 'Só grita bingo quem for a vez',
+  94: 'Quem ronca dorme fora do quarto',
+  95: 'Calma com a pressa, que eu não brinco',
+  96: 'De cabeça pra baixo é tudo outra vez',
+  97: 'Segura o sorvete que ele derrete',
+  98: 'Acabou o biscoito',
+  99: 'Quem perder lava a louça',
+  100: 'Centenário, cem',
 };
 
 export function spellDigitsPtBr(number: number): string {
@@ -617,8 +708,30 @@ export class SpeechService {
     return settings.voiceSource === 'character' && settings.characterVoiceId === 'dercy';
   }
 
-  private isMickey(settings: SpeechSettings): boolean {
-    return settings.voiceSource === 'character' && settings.characterVoiceId === 'mickey';
+  /** Bordões do personagem escolhido (Mickey ou Scooby), se estiverem ligados. */
+  private ownBordoes(settings: SpeechSettings) {
+    if (settings.voiceSource !== 'character') return null;
+    if (settings.characterVoiceId === 'mickey' && settings.mickeyBordoes) {
+      return { moments: MICKEY_MOMENTS, phrase: mickeyPhrase };
+    }
+    if (settings.characterVoiceId === 'scooby' && settings.scoobyBordoes) {
+      return { moments: SCOOBY_MOMENTS, phrase: scoobyPhrase };
+    }
+    if (settings.characterVoiceId === 'salsicha' && settings.salsichaBordoes) {
+      return { moments: SALSICHA_MOMENTS, phrase: salsichaPhrase };
+    }
+    if (settings.characterVoiceId === 'cid' && settings.cidBordoes) {
+      return { moments: CID_MOMENTS, phrase: cidPhrase };
+    }
+    const id = settings.characterVoiceId;
+    if (settings.turmaBordoes && id in TURMA_BORDOES) {
+      const turma = TURMA_BORDOES[id as keyof typeof TURMA_BORDOES];
+      return {
+        moments: turma.moments,
+        phrase: (number: number, announcement: string) => turmaPhrase(turma, number, announcement),
+      };
+    }
+    return null;
   }
 
   /** Som de um momento do jogo. Retorna false se outra fala interrompeu. */
@@ -634,12 +747,10 @@ export class SpeechService {
     settings: SpeechSettings
   ): Promise<boolean> {
     if (!settings.enabled) return true;
-    // Com a voz da Dercy ou do Mickey, o personagem fala no lugar dos trechos do Silvio.
+    // Dercy, Mickey e Scooby falam no lugar dos trechos do Silvio.
     const own = this.isDercy(settings)
       ? DERCY_MOMENTS[moment]
-      : this.isMickey(settings) && settings.mickeyBordoes
-        ? MICKEY_MOMENTS[moment]
-        : null;
+      : (this.ownBordoes(settings)?.moments[moment] ?? null);
     if (own) {
       const speaking = this.speakText(own, settings);
       const generation = this.generation;
@@ -659,38 +770,56 @@ export class SpeechService {
   }
 
   private async runSpeakDrawnBall(ball: BingoBall, settings: SpeechSettings): Promise<void> {
-    if (settings.enabled && this.isDercy(settings) && settings.style !== 'number-only') {
-      const complaint = dercyComplaint(ball.number);
-      return complaint
-        ? this.speakText(`${buildBallAnnouncement(ball, settings)} ${complaint}`, settings)
-        : this.speakBall(ball, settings);
-    }
-
-    if (settings.enabled && this.isMickey(settings) && settings.mickeyBordoes) {
-      return settings.style === 'number-only'
-        ? this.speakBall(ball, settings)
-        : this.speakText(mickeyPhrase(ball.number, buildBallAnnouncement(ball, settings)), settings);
-    }
-
-    if (!settings.enabled || !settings.silvioBordoes || this.isDercy(settings)) {
+    if (!settings.enabled || settings.voiceSource === 'recorded') {
       return this.speakBall(ball, settings);
     }
 
-    const clip = silvioClipForDraw(ball.order);
+    const clip = this.drawClip(ball, settings);
     if (clip) {
       if (!(await this.playSilvioClip(clip, settings, SILVIO_DRAW_CLIP_MAX_MS))) return;
       return this.speakBall(ball, settings);
     }
+    return this.speakText(this.drawnText(ball, settings), settings);
+  }
 
+  /** Trecho gravado do Silvio que toca antes desta bola, se houver. */
+  private drawClip(ball: BingoBall, settings: SpeechSettings): string | null {
+    if (!settings.silvioBordoes || this.isDercy(settings) || this.ownBordoes(settings)) return null;
+    return silvioClipForDraw(ball.order);
+  }
+
+  /** Frase falada quando a bola sai, com o bordão do personagem escolhido. */
+  private drawnText(ball: BingoBall, settings: SpeechSettings): string {
+    const announcement = buildBallAnnouncement(ball, settings);
+    if (settings.style === 'number-only') return announcement;
+    if (this.isDercy(settings)) {
+      const complaint = dercyComplaint(ball.number);
+      return complaint ? `${announcement} ${complaint}` : announcement;
+    }
+    const bordoes = this.ownBordoes(settings);
+    if (bordoes) return bordoes.phrase(ball.number, announcement);
     const silvioVoice =
       settings.voiceSource === 'character' && settings.characterVoiceId === 'silvio';
-    if (silvioVoice && settings.style !== 'number-only') {
-      return this.speakText(
-        `${silvioPhrase(ball.number)} ${buildBallAnnouncement(ball, settings)}`,
-        settings
-      );
+    return silvioVoice && settings.silvioBordoes && !this.drawClip(ball, settings)
+      ? `${silvioPhrase(ball.number)} ${announcement}`
+      : announcement;
+  }
+
+  /**
+   * Gera e guarda o áudio de uma bola antes de ela ser falada (só vozes de personagem).
+   * 'sorteio' é a chamada com bordão; 'repetir' é só o número.
+   */
+  async prepareBall(ball: BingoBall, settings: SpeechSettings, moment: 'sorteio' | 'repetir'): Promise<void> {
+    if (!settings.enabled || settings.voiceSource !== 'character') return;
+    const text =
+      moment === 'sorteio' && !this.drawClip(ball, settings)
+        ? this.drawnText(ball, settings)
+        : buildBallAnnouncement(ball, settings);
+    try {
+      await this.fishAudio.synthesizeToCache(text, settings.characterVoiceId, this.fishConfig);
+    } catch {
+      // Sem internet agora: o áudio é gerado na hora da fala
     }
-    return this.speakBall(ball, settings);
   }
 
   dispose(): void {

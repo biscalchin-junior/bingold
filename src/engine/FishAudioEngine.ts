@@ -12,6 +12,8 @@ export interface CharacterVoiceModel {
   sampleAudioUrl: string;
   /** Frase de estilo natural que combina com o personagem ao cantar */
   sampleCaption: string;
+  /** Instrução de emoção enviada à Fish Audio entre colchetes (ela interpreta, não fala) */
+  style: string;
 }
 
 /**
@@ -21,6 +23,7 @@ export interface CharacterVoiceModel {
 export const CHARACTER_VOICE_MODELS: CharacterVoiceModel[] = [
   {
     id: 'mickey',
+    style: 'very excited and cheerful, high energy',
     name: 'Mickey Mouse (Dublagem BR)',
     shortName: 'Mickey',
     emoji: '🐭',
@@ -31,6 +34,7 @@ export const CHARACTER_VOICE_MODELS: CharacterVoiceModel[] = [
   },
   {
     id: 'pateta',
+    style: 'delighted, playful and silly',
     name: 'Pateta (Dublagem BR)',
     shortName: 'Pateta',
     emoji: '🐶',
@@ -41,6 +45,7 @@ export const CHARACTER_VOICE_MODELS: CharacterVoiceModel[] = [
   },
   {
     id: 'donald',
+    style: 'excited and agitated',
     name: 'Pato Donald (Dublagem BR)',
     shortName: 'Pato Donald',
     emoji: '🦆',
@@ -51,6 +56,7 @@ export const CHARACTER_VOICE_MODELS: CharacterVoiceModel[] = [
   },
   {
     id: 'silvio',
+    style: 'very excited TV game show host, big smile, loud',
     name: 'Silvio Santos (Brasil)',
     shortName: 'Silvio Santos',
     emoji: '🎤',
@@ -61,6 +67,7 @@ export const CHARACTER_VOICE_MODELS: CharacterVoiceModel[] = [
   },
   {
     id: 'dercy',
+    style: 'irritated, loud and sarcastic, comedic',
     name: 'Dercy Gonçalves (Brasil)',
     shortName: 'Dercy',
     emoji: '👵',
@@ -68,6 +75,105 @@ export const CHARACTER_VOICE_MODELS: CharacterVoiceModel[] = [
     defaultReferenceId: '1122b5e0c9ab49389c8907394607fa8e',
     sampleAudioUrl: 'https://platform.r2.fish.audio/tasks/2026-07-30/109592f392ed4c1bbb35cda7d962e07d.mp3',
     sampleCaption: 'Amostra real da voz da Dercy Gonçalves',
+  },
+  {
+    id: 'scooby',
+    style: 'excited and playful',
+    name: 'Scooby-Doo (Dublagem BR)',
+    shortName: 'Scooby-Doo',
+    emoji: '🐕',
+    description: 'Modelo neural em PT-BR do Scooby-Doo na dublagem de Orlando Drummond',
+    defaultReferenceId: 'c8b8480a0446417aacc4dbc198878d2a',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/dc4c60d3d4fc456c940b7b96138d30ce.mp3',
+    sampleCaption: 'Amostra da voz do Scooby-Doo',
+  },
+  {
+    id: 'salsicha',
+    style: 'nervous and excited, laid-back slang',
+    name: 'Salsicha (Dublagem BR)',
+    shortName: 'Salsicha',
+    emoji: '🥪',
+    description: 'Modelo neural em PT-BR do Salsicha na dublagem de Mário Monjardim',
+    defaultReferenceId: 'ccfee7542e51426980391b9c6b40a220',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/f5cedc495faa4593baf38092d41e1e7e.mp3',
+    sampleCaption: 'Amostra da voz do Salsicha',
+  },
+  {
+    id: 'cid',
+    style: 'solemn, deep and slow narration',
+    name: 'Cid Moreira (Narração)',
+    shortName: 'Cid Moreira',
+    emoji: '📖',
+    description: 'Modelo neural em PT-BR na voz solene de narração do Cid Moreira',
+    defaultReferenceId: '85ecdf7683d64d0884d818971dbfddb4',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/4b6c4b2fcfed40c39c7c4b409f0d2e5f.mp3',
+    sampleCaption: 'Amostra da voz do Cid Moreira',
+  },
+  {
+    id: 'patinhas',
+    style: 'grumpy but enthusiastic old miser',
+    name: 'Tio Patinhas (Dublagem BR)',
+    shortName: 'Tio Patinhas',
+    emoji: '🎩',
+    description: 'O pato mais rico e pão-duro do mundo',
+    defaultReferenceId: '73d33b947c66410db07c18464570c9e5',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/5d0e5ae1f0354a9cb5f05beb18014dc8.mp3',
+    sampleCaption: 'Amostra da voz do Tio Patinhas',
+  },
+  {
+    id: 'alvin',
+    style: 'very excited and mischievous, high energy',
+    name: 'Alvin (Alvin e os Esquilos)',
+    shortName: 'Alvin',
+    emoji: '🐿️',
+    description: 'O esquilo agitado e cantor',
+    defaultReferenceId: '97c9af2420154aa4a08d4eff7424b5c0',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/3c209f4ae19041e2b57f73f1469a3f58.mp3',
+    sampleCaption: 'Amostra da voz do Alvin',
+  },
+  {
+    id: 'simon',
+    style: 'confident, precise and a bit sarcastic',
+    name: 'Simon (Alvin e os Esquilos)',
+    shortName: 'Simon',
+    emoji: '🤓',
+    description: 'O esquilo inteligente de óculos',
+    defaultReferenceId: '269690ad190d402d8caf619c672f651e',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/77ff28a9859147aebe564bc7d5682a2d.mp3',
+    sampleCaption: 'Amostra da voz do Simon',
+  },
+  {
+    id: 'theodore',
+    style: 'delighted, sweet and childlike',
+    name: 'Theodore (Alvin e os Esquilos)',
+    shortName: 'Theodore',
+    emoji: '🌰',
+    description: 'O esquilo fofo e comilão',
+    defaultReferenceId: '936714d6f99d4cacbc8cc1d2225a2da4',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/67cf4a75fe7d4778aeb96617202977d6.mp3',
+    sampleCaption: 'Amostra da voz do Theodore',
+  },
+  {
+    id: 'xaropinho',
+    style: 'annoying, loud, mischievous and comedic',
+    name: 'Xaropinho',
+    shortName: 'Xaropinho',
+    emoji: '🐭',
+    description: 'O ratinho encrenqueiro do programa do Ratinho',
+    defaultReferenceId: '4893c2c4c706424fbeaa3cdf671b6052',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/40037cf363ff4e1ea1ae695cd2ee5a4d.mp3',
+    sampleCaption: 'Amostra da voz do Xaropinho',
+  },
+  {
+    id: 'chacrinha',
+    style: 'shouting, ecstatic auditorium show host',
+    name: 'Chacrinha',
+    shortName: 'Chacrinha',
+    emoji: '📯',
+    description: 'O Velho Guerreiro animando o auditório',
+    defaultReferenceId: 'f41080a457d84491a7d1b46449830be0',
+    sampleAudioUrl: 'https://platform.r2.fish.audio/task/308f587a1a614d86995e5d1986c4a7dd.mp3',
+    sampleCaption: 'Amostra da voz do Chacrinha',
   },
 ];
 
@@ -95,6 +201,7 @@ export interface CharacterPlaybackStatus {
 const FISH_CONFIG_STORAGE_KEY = 'bingold_fish_audio_cfg_v1';
 const FISH_CACHE_DB_NAME = 'bingold_fish_audio_cache_v2';
 const FISH_CACHE_STORE = 'audio_clips';
+const FISH_MODEL_UPGRADE_KEY = 'bingold_fish_model_s3_v3';
 
 export const DEFAULT_FISH_CONFIG: FishAudioConfig = {
   apiKey: '',
@@ -104,7 +211,12 @@ export const DEFAULT_FISH_CONFIG: FishAudioConfig = {
 
 /** Algumas vozes leem o ponto em voz alta ("ponto"): troca por vírgula ou exclamação. */
 export function speakableText(text: string): string {
-  return text.trim().replace(/\.+(?=\s)/g, ',').replace(/\.+$/, '!');
+  return text.trim().replace(/\.+(?=\s)/g, ';').replace(/\.+$/, '!');
+}
+
+/** Texto que vai para a voz: emoção do personagem + frase sem pontos. */
+export function voiceText(text: string, characterId: CharacterVoiceId): string {
+  return `[${getCharacterVoiceModel(characterId).style}] ${speakableText(text)}`;
 }
 
 export function getCharacterVoiceModel(id: CharacterVoiceId): CharacterVoiceModel {
@@ -128,6 +240,14 @@ export function loadFishAudioConfig(): FishAudioConfig {
     const raw = window.localStorage.getItem(FISH_CONFIG_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_FISH_CONFIG, referenceOverrides: {} };
     const parsed = JSON.parse(raw) as Partial<FishAudioConfig>;
+    if (!window.localStorage.getItem(FISH_MODEL_UPGRADE_KEY)) {
+      window.localStorage.setItem(FISH_MODEL_UPGRADE_KEY, '1');
+      if (parsed.model === 's2.1-pro-free') {
+        parsed.model = 's3-pro-free';
+        // Grava já: a configuração é lida mais de uma vez ao abrir a tela
+        window.localStorage.setItem(FISH_CONFIG_STORAGE_KEY, JSON.stringify(parsed));
+      }
+    }
     const validModel =
       parsed.model === 's3-pro-free' ||
       parsed.model === 's2.1-pro-free' ||
@@ -259,6 +379,8 @@ export class FishAudioEngine {
   private activeResolve: (() => void) | null = null;
   private playToken = 0;
   private blobMemCache = new Map<string, Blob>();
+  /** Gerações em andamento: evita pedir o mesmo áudio duas vezes. */
+  private pendingSynth = new Map<string, Promise<{ ok: boolean; blob?: Blob; error?: string }>>();
   private statusListeners = new Set<(status: CharacterPlaybackStatus) => void>();
 
   private ensureAudioContext(): AudioContext | null {
@@ -425,14 +547,28 @@ export class FishAudioEngine {
     });
   }
 
-  async synthesizeToCache(
+  synthesizeToCache(
+    text: string,
+    characterId: CharacterVoiceId,
+    config: FishAudioConfig
+  ): Promise<{ ok: boolean; blob?: Blob; error?: string }> {
+    const key = `${getEffectiveReferenceId(characterId, config)}::${config.model}::${voiceText(text, characterId)}`;
+    let pending = this.pendingSynth.get(key);
+    if (!pending) {
+      pending = this.synthesizeNow(text, characterId, config).finally(() => this.pendingSynth.delete(key));
+      this.pendingSynth.set(key, pending);
+    }
+    return pending;
+  }
+
+  private async synthesizeNow(
     text: string,
     characterId: CharacterVoiceId,
     config: FishAudioConfig
   ): Promise<{ ok: boolean; blob?: Blob; error?: string }> {
     const referenceId = getEffectiveReferenceId(characterId, config);
-    const spoken = speakableText(text);
-    const cacheKey = `${referenceId}::${spoken}`;
+    const spoken = voiceText(text, characterId);
+    const cacheKey = `${referenceId}::${config.model}::${spoken}`;
 
     const memBlob = this.blobMemCache.get(cacheKey);
     if (memBlob) {
@@ -538,17 +674,21 @@ export class FishAudioEngine {
         state: 'playing',
       });
 
-      // Tenta primeiro via Web Audio API (imune a bloqueio de autoplay após fetch); fallback para <audio>
-      let played = await this.playBlobWithWebAudio(
-        synth.blob,
-        options.rate,
-        options.volume,
-        token
-      );
-      if (!played && token === this.playToken) {
-        const tempUrl = URL.createObjectURL(synth.blob);
-        played = await this.playAudioElement(tempUrl, options.rate, options.volume);
+      // Velocidade normal: Web Audio (imune a bloqueio de autoplay após fetch).
+      // Outra velocidade: <audio> primeiro, que acelera sem afinar a voz. Um é reserva do outro.
+      const viaElement = async () => {
+        const tempUrl = URL.createObjectURL(synth.blob!);
+        const ok = await this.playAudioElement(tempUrl, options.rate, options.volume);
         URL.revokeObjectURL(tempUrl);
+        return ok;
+      };
+      const viaWebAudio = () =>
+        this.playBlobWithWebAudio(synth.blob!, options.rate, options.volume, token);
+      const [first, second] =
+        Math.abs(options.rate - 1) < 0.01 ? [viaWebAudio, viaElement] : [viaElement, viaWebAudio];
+      let played = await first();
+      if (!played && token === this.playToken) {
+        played = await second();
       }
 
       if (token === this.playToken) {
