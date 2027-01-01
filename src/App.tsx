@@ -966,7 +966,10 @@ export function App() {
           fishConfig={fishConfig}
           fishAudio={speechRef.current!.fishAudio}
           characterStatus={characterStatus}
-          onSaveFishConfig={setFishConfig}
+          onSaveFishConfig={(cfg) => {
+            speechRef.current!.setFishConfig(cfg);
+            setFishConfig(cfg);
+          }}
           onTestRealCharacter={(charId, cfg) => {
               speechRef.current!.setFishConfig(cfg);
               handleTestVoice({

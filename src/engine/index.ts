@@ -3,6 +3,7 @@ export * from './presets';
 export * from './BingoEngine';
 export * from './PiperNeuralEngine';
 export * from './FishAudioEngine';
+export * from './FishVoiceOptions';
 export * from './CustomVoiceStore';
 export * from './SpeechService';
 export * from './SilvioBordoes';

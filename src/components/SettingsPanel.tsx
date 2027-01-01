@@ -14,6 +14,8 @@ import {
   BINGO_PRESETS,
   CARD_SIZE_QUICK_OPTIONS,
   CHARACTER_VOICE_MODELS,
+  FISH_VOICE_OPTIONS,
+  getEffectiveReferenceId,
   NEURAL_VOICES,
   VOICE_PROFILES,
   applyVoiceProfile,
@@ -183,6 +185,38 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const speed = (voice: SpeechSettings) => (
     <SpeedControl rate={rateFor(speechSettings, voice)} onChange={(rate) => onChangeRate(voice, rate)} />
   );
+
+  // Trocar a versão escolhe o personagem, salva e já faz uma chamada com ela
+  const versions = (voice: SpeechSettings, id: CharacterVoiceId) => {
+    const current = getEffectiveReferenceId(id, fishConfig);
+    const options = FISH_VOICE_OPTIONS[id];
+    const list = options.includes(current) ? options : [...options, current];
+    return (
+      <div className="voice-versions">
+        <span>Versão da voz (toque para ouvir)</span>
+        <div className="pause-pills" role="group" aria-label="Versão da voz">
+          {list.map((ref, i) => (
+            <button
+              key={ref}
+              type="button"
+              className={`pause-pill ${ref === current ? 'is-active' : ''}`}
+              aria-pressed={ref === current}
+              onClick={() => {
+                onSaveFishConfig({
+                  ...fishConfig,
+                  referenceOverrides: { ...fishConfig.referenceOverrides, [id]: ref },
+                });
+                onUpdateSpeechSettings(voice);
+                onTestVoice(voice);
+              }}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   const allIds = CHARACTER_VOICE_MODELS.map((c) => c.id);
   const inPool = (id: CharacterVoiceId) => speechSettings.randomPool?.includes(id) ?? true;
@@ -365,10 +399,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           </div>
         )}
 
-        <a className="btn btn-secondary" href="/escolher-vozes.html" target="_blank" rel="noreferrer">
-          Ouvir e escolher a voz de cada personagem
-        </a>
-
         {speechSettings.voiceSource === 'character' && characterStatus?.state === 'generating' && (
           <div className="neural-progress-box">
             <div className="neural-progress-text">{characterStatus.message}</div>
@@ -440,6 +470,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           <Volume2 size={14} /> {hasFishApiKey ? 'Ouvir' : 'Amostra / Ativar'}
                         </button>
                       </div>
+                      {hasFishApiKey && versions(nextForChar, char.id)}
                       {speed(nextForChar)}
                     </div>
                   );

@@ -1,3 +1,4 @@
+import { FISH_VOICE_OPTIONS } from '../FishVoiceOptions';
 import { voiceText } from '../FishAudioEngine';
 import { RandomVoices } from '../RandomVoices';
 import { randomTestBall } from '../BingoEngine';
@@ -580,5 +581,15 @@ describe('escolher quem entra no modo aleatório', () => {
     const one = { ...two, randomPool: ['dercy' as const] };
     expect(voices.forDraw(ball(5), one).characterVoiceId).toBe('dercy');
     expect(voices.forDraw(ball(6), one).characterVoiceId).toBe('dercy');
+  });
+});
+
+describe('versões das vozes', () => {
+  it('cada personagem tem versões sem repetir, com a padrão em primeiro', () => {
+    for (const model of CHARACTER_VOICE_MODELS) {
+      const options = FISH_VOICE_OPTIONS[model.id];
+      expect(options[0]).toBe(model.defaultReferenceId);
+      expect(new Set(options).size).toBe(options.length);
+    }
   });
 });
