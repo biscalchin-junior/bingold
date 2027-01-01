@@ -8,6 +8,7 @@ import type { BingoBall, BingoConfig, BingoState, CardCheckResult } from './type
 export type RandomFloatFn = () => number;
 
 const STORAGE_KEY = 'bingold_engine_state_v2';
+const PREVIOUS_KEY = 'bingold_engine_previous_v1';
 
 /**
  * Gerador aleatório criptograficamente forte com fallback para Math.random.
@@ -70,6 +71,8 @@ export function createNumberPool(minNumber: number, maxNumber: number): number[]
  */
 export class BingoEngine {
   private state: BingoState;
+  /** Último jogo zerado, guardado para poder voltar a ele. */
+  private previous: BingoState | null = null;
   private rng: RandomFloatFn;
   private listeners = new Set<(state: BingoState) => void>();
 
@@ -98,6 +101,20 @@ export class BingoEngine {
   }
 
   static loadFromStorage(rng: RandomFloatFn = secureRandomFloat): BingoEngine {
+    const engine = BingoEngine.loadCurrent(rng);
+    try {
+      const raw = globalThis.window?.localStorage?.getItem(PREVIOUS_KEY);
+      const saved = raw ? (JSON.parse(raw) as BingoState) : null;
+      if (saved?.config && Array.isArray(saved.remainingPool) && Array.isArray(saved.drawnBalls)) {
+        engine.previous = BingoEngine.fromState(saved, rng).getState();
+      }
+    } catch {
+      // Jogo anterior corrompido: segue sem ele
+    }
+    return engine;
+  }
+
+  private static loadCurrent(rng: RandomFloatFn): BingoEngine {
     try {
       if (typeof window === 'undefined' || !window.localStorage) {
         return new BingoEngine(DEFAULT_BINGO_CONFIG, rng);
@@ -289,10 +306,39 @@ export class BingoEngine {
     return { ...removed };
   }
 
+  hasPreviousRound(): boolean {
+    return this.previous !== null;
+  }
+
+  /**
+   * Volta ao jogo anterior. Se o jogo atual já tem bolas, os dois trocam de lugar,
+   * para nada se perder com um clique errado.
+   */
+  restorePreviousRound(): boolean {
+    if (!this.previous) return false;
+    const restored = this.previous;
+    this.setPrevious(this.state.drawnBalls.length > 0 ? this.getState() : null);
+    this.state = restored;
+    this.emit();
+    return true;
+  }
+
+  private setPrevious(state: BingoState | null): void {
+    this.previous = state;
+    try {
+      const storage = globalThis.window?.localStorage;
+      if (state) storage?.setItem(PREVIOUS_KEY, JSON.stringify(state));
+      else storage?.removeItem(PREVIOUS_KEY);
+    } catch {
+      // Ignora erros de quota ou modo privado
+    }
+  }
+
   /**
    * Reinicia o globo mantendo a configuração atual e avançando o número da rodada.
    */
   resetRound(): void {
+    if (this.state.drawnBalls.length > 0) this.setPrevious(this.getState());
     const { config, roundNumber } = this.state;
     this.state = {
       config,
@@ -308,6 +354,7 @@ export class BingoEngine {
    * Aplica nova configuração de faixa / cartela e prepara um novo globo embaralhado.
    */
   reconfigure(nextConfig: BingoConfig): void {
+    if (this.state.drawnBalls.length > 0) this.setPrevious(this.getState());
     const config = sanitizeConfig(nextConfig);
     this.state = {
       config,

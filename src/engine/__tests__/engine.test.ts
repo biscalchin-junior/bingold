@@ -449,3 +449,26 @@ describe('Reclamações da Dercy', () => {
     expect(dercyComplaint(0)).toBe('Ai, que saco!');
   });
 });
+
+describe('voltar ao jogo anterior', () => {
+  it('recupera o jogo zerado sem perder o atual', () => {
+    const engine = new BingoEngine();
+    expect(engine.restorePreviousRound()).toBe(false);
+    engine.drawNext();
+    engine.drawNext();
+    const first = engine.getState();
+
+    engine.resetRound();
+    expect(engine.restorePreviousRound()).toBe(true);
+    expect(engine.getState()).toEqual(first);
+    expect(engine.hasPreviousRound()).toBe(false);
+
+    engine.resetRound();
+    engine.drawNext();
+    const second = engine.getState();
+    engine.restorePreviousRound();
+    expect(engine.getState()).toEqual(first);
+    engine.restorePreviousRound();
+    expect(engine.getState()).toEqual(second);
+  });
+});

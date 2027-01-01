@@ -141,6 +141,7 @@ export function App() {
   const [isCharacterModalOpen, setIsCharacterModalOpen] = useState(false);
   const [characterModalFocus, setCharacterModalFocus] = useState<CharacterVoiceId>('mickey');
   const [confirmNewRound, setConfirmNewRound] = useState(false);
+  const confirmArmedAtRef = useRef(0);
   const [pendingQuickPreset, setPendingQuickPreset] = useState<BingoConfig | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isAutoDraw, setIsAutoDraw] = useState(false);
@@ -151,6 +152,8 @@ export function App() {
 
   const spinTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Última cartela incompleta que já ouviu a reclamação (não repete a cada clique). */
+  const complainedCardRef = useRef('');
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -463,15 +466,28 @@ export function App() {
   const handleResetRound = () => {
     if (bingoState.drawnBalls.length === 0) return;
     if (!confirmNewRound) {
+      confirmArmedAtRef.current = Date.now();
       setConfirmNewRound(true);
       return;
     }
+    // Duplo clique não confirma: o segundo toque precisa ser separado
+    if (Date.now() - confirmArmedAtRef.current < 800) return;
     stopRepeatAll();
     setIsAutoDraw(false);
     engineRef.current!.resetRound();
     setConfirmNewRound(false);
     showToast('Nova rodada pronta! Globo embaralhado.');
     void speechRef.current!.playMoment('nova-rodada', speechSettingsRef.current);
+  };
+
+  const handleRestorePrevious = () => {
+    if (isSpinning) return;
+    stopRepeatAll();
+    setIsAutoDraw(false);
+    setConfirmNewRound(false);
+    if (engineRef.current!.restorePreviousRound()) {
+      showToast('Jogo anterior de volta!');
+    }
   };
 
   const handleUndoLast = () => {
@@ -691,6 +707,31 @@ export function App() {
           >
             {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
           </button>
+
+          {engineRef.current.hasPreviousRound() && (
+            <button
+              type="button"
+              className="toolbar-btn btn-restore-round"
+              disabled={isSpinning}
+              onClick={handleRestorePrevious}
+              title="Voltar ao jogo que foi zerado"
+            >
+              <Undo2 size={18} />
+              <span>Jogo Anterior</span>
+            </button>
+          )}
+
+          {/* Fica no topo, longe dos botões de sorteio, para não zerar sem querer */}
+          <button
+            type="button"
+            className={`toolbar-btn btn-new-round ${confirmNewRound ? 'is-danger-confirm' : ''}`}
+            disabled={bingoState.drawnBalls.length === 0 || isSpinning}
+            onClick={handleResetRound}
+            onMouseLeave={() => setConfirmNewRound(false)}
+          >
+            <RotateCcw size={18} />
+            <span>{confirmNewRound ? 'Confirmar Zerar?' : 'Nova Rodada'}</span>
+          </button>
         </nav>
       </header>
 
@@ -907,17 +948,6 @@ export function App() {
                 <Undo2 size={16} />
                 <span>Desfazer</span>
               </button>
-
-              <button
-                type="button"
-                className={`btn-util ${confirmNewRound ? 'is-danger-confirm' : ''}`}
-                disabled={bingoState.drawnBalls.length === 0 || isSpinning}
-                onClick={handleResetRound}
-                onMouseLeave={() => setConfirmNewRound(false)}
-              >
-                <RotateCcw size={16} />
-                <span>{confirmNewRound ? 'Confirmar Zerar?' : 'Nova Rodada'}</span>
-              </button>
             </div>
           </div>
         </section>
@@ -1004,7 +1034,9 @@ export function App() {
         config={bingoState.config}
         onCheckCard={(nums) => {
           const result = engineRef.current!.checkCard(nums);
-          if (!result.isComplete) {
+          const cardKey = `${bingoState.roundNumber}:${[...nums].sort((a, b) => a - b).join(',')}`;
+          if (!result.isComplete && complainedCardRef.current !== cardKey) {
+            complainedCardRef.current = cardKey;
             void speechRef.current!.playMoment('erro', speechSettings);
           }
           return result;

@@ -799,7 +799,7 @@ button:disabled {
 
 .utility-row {
   display: grid;
-  grid-template-columns: 1.2fr 0.9fr 1fr;
+  grid-template-columns: 1.2fr 0.9fr;
   gap: 8px;
 }
 
@@ -825,7 +825,17 @@ button:disabled {
   border-color: #10b981;
 }
 
-.btn-util.is-danger-confirm {
+.btn-restore-round,
+.btn-new-round {
+  margin-left: 24px;
+}
+
+.btn-new-round:disabled {
+  opacity: 0.45;
+}
+
+.btn-new-round.is-danger-confirm,
+.btn-new-round.is-danger-confirm:hover {
   background: #dc2626;
   color: #ffffff;
   border-color: #ef4444;
