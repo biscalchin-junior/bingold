@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createCardServerController } from './server/cardServer';
 
 const ORT_FILES = ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
 
@@ -206,13 +207,27 @@ function bingoldBackendPlugin(): Plugin {
     });
   };
 
+  /** Liga o servidor das cartelas junto com o bingo e informa o endereço à tela (só em 127.0.0.1). */
+  const attachCardServer = (server: Pick<ViteDevServer, 'httpServer' | 'middlewares'> | PreviewServer) => {
+    const cards = createCardServerController();
+    server.httpServer?.once('listening', () => void cards.ensure());
+    server.httpServer?.once('close', cards.close);
+    server.middlewares.use('/api/cartelas-rede', async (_req, res) => {
+      const status = await cards.ensure();
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify(status));
+    });
+  };
+
   return {
     name: 'bingold-backend',
     configureServer(server) {
       attachMiddlewares(server.middlewares);
+      attachCardServer(server);
     },
     configurePreviewServer(server) {
       attachMiddlewares(server.middlewares);
+      attachCardServer(server);
     },
     writeBundle(options) {
       const outDir = options.dir ? path.resolve(options.dir) : path.resolve(process.cwd(), 'dist');

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartela do Bingold</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0 auto; max-width: 520px; padding: 12px; text-align: center; }
+  h1 { font-size: 1.2rem; margin: 4px 0 12px; }
+  section { background: #1e293b; border-radius: 16px; padding: 10px; margin-bottom: 16px; }
+  .code { font-size: 1.1rem; margin: 2px 0 10px; }
+  .code b { letter-spacing: 3px; color: #fbbf24; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .grid button, .grid span { aspect-ratio: 1; border-radius: 12px; border: 0; font: 700 1.5rem system-ui, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .grid button { background: #f8fafc; color: #0f172a; touch-action: manipulation; user-select: none; }
+  .grid button.on { background: #f59e0b; box-shadow: inset 0 0 0 4px #92400e; }
+  .grid .free { background: #10b981; color: #052e16; font-size: 0.8rem; }
+  p { color: #cbd5e1; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<h1 id="title">Cartela do Bingold</h1>
+<div id="cards"></div>
+<p id="help"></p>
+<script>
+/*layout*/
+function cardLayout(numbers) {
+  const free = numbers.length === 24;
+  const total = numbers.length + (free ? 1 : 0);
+  const rows = Math.ceil(total / 5);
+  const lastRowSize = total - 5 * (rows - 1);
+  const cells = new Array(rows * 5).fill(-2);
+  let next = 0;
+  for (let column = 0; column < 5; column++) {
+    for (let row = 0; row < rows; row++) {
+      if (row === rows - 1 && column >= lastRowSize) continue;
+      cells[row * 5 + column] = free && row === 2 && column === 2 ? -1 : numbers[next++];
+    }
+  }
+  return cells;
+}
+/*fim*/
+
+// As marcas ficam neste celular; bloquear a tela não perde nada
+function loadMarks(code) {
+  try { return new Set(JSON.parse(localStorage.getItem('bingold_marks_' + code)) || []); } catch { return new Set(); }
+}
+function saveMarks(code, marks) {
+  try { localStorage.setItem('bingold_marks_' + code, JSON.stringify([...marks])); } catch { /* modo privado */ }
+}
+
+function render() {
+  const title = document.getElementById('title');
+  const list = document.getElementById('cards');
+  const help = document.getElementById('help');
+  const parts = location.hash.slice(1).split('~');
+  list.textContent = '';
+  if (parts[0] !== '1' || parts.length < 4) {
+    title.textContent = '✅ Conexão funcionando!';
+    help.textContent = 'Peça o QR code ou o link da sua cartela a quem está sorteando.';
+    return;
+  }
+  let name = '';
+  try { name = decodeURIComponent(parts[2]); } catch { /* nome ilegível */ }
+  title.textContent = (name ? name + ' · ' : '') + 'Rodada ' + parts[1];
+  help.textContent = 'Toque no número para marcar; toque de novo para desmarcar. Deixe esta página aberta. Fechou linha, coluna ou a cartela? Grite e diga o código.';
+
+  for (const packed of parts.slice(3)) {
+    const code = packed.slice(0, 4);
+    const numbers = (packed.slice(4).match(/../g) || []).map((t) => parseInt(t, 36));
+    const marks = loadMarks(code);
+    const section = document.createElement('section');
+    const head = document.createElement('div');
+    head.className = 'code';
+    head.append('Código ');
+    const strong = document.createElement('b');
+    strong.textContent = code;
+    head.append(strong);
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+
+    for (const value of cardLayout(numbers)) {
+      if (value < 0) {
+        const cell = document.createElement('span');
+        if (value === -1) { cell.className = 'free'; cell.textContent = 'LIVRE'; }
+        grid.append(cell);
+        continue;
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = value;
+      button.className = marks.has(value) ? 'on' : '';
+      button.onclick = () => {
+        marks.has(value) ? marks.delete(value) : marks.add(value);
+        button.className = marks.has(value) ? 'on' : '';
+        saveMarks(code, marks);
+      };
+      grid.append(button);
+    }
+    section.append(head, grid);
+    list.append(section);
+  }
+}
+
+addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>

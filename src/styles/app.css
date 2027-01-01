@@ -2362,3 +2362,59 @@ button:disabled {
   font-size: 0.85rem;
   font-weight: 700;
 }
+
+.checker-code-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.checker-code-row input,
+.card-release-box input {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-card);
+  color: inherit;
+  font: inherit;
+}
+
+.card-preview {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  max-width: 320px;
+  text-align: center;
+}
+
+.card-release-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-release-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-release-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-qr {
+  align-self: center;
+  width: min(320px, 100%);
+  height: auto;
+  background: #fff;
+  border-radius: 12px;
+  image-rendering: pixelated;
+}

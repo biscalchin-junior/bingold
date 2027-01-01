@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, AlertCircle, X, Trophy } from 'lucide-react';
+import {
+  cardLayout,
+  cardRejection,
+  checkDigitalCard,
+  EMPTY_CELL,
+  FREE_CELL,
+  type DigitalCard,
+  type DigitalCardResult,
+} from '../engine/Cards';
 import type { BingoConfig, CardCheckResult } from '../engine/types';
 
 interface CardCheckerModalProps {
@@ -8,6 +17,10 @@ interface CardCheckerModalProps {
   config: BingoConfig;
   onCheckCard: (numbers: number[]) => CardCheckResult;
   onBingoConfirmed: () => void;
+  digitalCards: DigitalCard[];
+  round: number;
+  drawnNumbers: number[];
+  onDigitalResult: (card: DigitalCard, result: DigitalCardResult) => void;
 }
 
 export const CardCheckerModal: React.FC<CardCheckerModalProps> = ({
@@ -16,9 +29,21 @@ export const CardCheckerModal: React.FC<CardCheckerModalProps> = ({
   config,
   onCheckCard,
   onBingoConfirmed,
+  digitalCards,
+  round,
+  drawnNumbers,
+  onDigitalResult,
 }) => {
   const [inputText, setInputText] = useState('');
   const [result, setResult] = useState<CardCheckResult | null>(null);
+
+  const [code, setCode] = useState('');
+  const [digital, setDigital] = useState<{
+    card: DigitalCard | null;
+    result: DigitalCardResult | null;
+    problem: string | null;
+    drawn: Set<number>;
+  } | null>(null);
 
   const parsedNumbers = useMemo(() => {
     const matches = inputText.match(/\d+/g);
@@ -36,6 +61,25 @@ export const CardCheckerModal: React.FC<CardCheckerModalProps> = ({
     }
   };
 
+  const handleCheckCode = () => {
+    const card = digitalCards.find((c) => c.code === code) ?? null;
+    const drawn = new Set(drawnNumbers);
+    const problem = card
+      ? cardRejection(card, round, config.minNumber, config.maxNumber)
+      : 'Código não encontrado. Confira as letras na tela do celular.';
+    const checked = card && !problem ? checkDigitalCard(card, drawn) : null;
+    setDigital({ card, result: checked, problem, drawn });
+    if (card && checked) onDigitalResult(card, checked);
+  };
+
+  const closedText = (res: DigitalCardResult) =>
+    [
+      res.rows.length ? `linha ${res.rows.join(' e ')}` : '',
+      res.columns.length ? `coluna ${res.columns.join(' e ')}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Conferir cartela de bingo">
       <div className="modal-card">
@@ -50,8 +94,67 @@ export const CardCheckerModal: React.FC<CardCheckerModalProps> = ({
         </div>
 
         <div className="modal-body">
+          <form
+            className="checker-code-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleCheckCode();
+            }}
+          >
+            <label className="form-field">
+              <span>Cartela do celular: código</span>
+              <input
+                type="text"
+                maxLength={4}
+                autoComplete="off"
+                placeholder="AB12"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.toUpperCase().trim());
+                  setDigital(null);
+                }}
+              />
+            </label>
+            <button type="submit" className="btn btn-primary" disabled={code.length !== 4}>
+              Conferir código
+            </button>
+          </form>
+
+          {digital?.problem && <div className="neural-error-note">{digital.problem}</div>}
+
+          {digital?.card && digital.result && (
+            <div className={`checker-result ${digital.result.full ? 'is-bingo' : ''}`}>
+              <strong>
+                {digital.card.name || 'Sem nome'} · {digital.card.code}
+              </strong>
+              <p>
+                {digital.result.full
+                  ? '🏆 BINGO! Cartela cheia.'
+                  : closedText(digital.result)
+                    ? `Fechou ${closedText(digital.result)}. Faltam ${digital.result.missing.length} para a cartela cheia.`
+                    : `Nada fechado ainda. Faltam ${digital.result.missing.length} números.`}
+              </p>
+              <div className="card-preview">
+                {cardLayout(digital.card.numbers).map((value, i) => (
+                  <span
+                    key={i}
+                    className={
+                      value === EMPTY_CELL
+                        ? 'is-empty'
+                        : value === FREE_CELL || digital.drawn.has(value)
+                          ? 'chip chip-ok'
+                          : 'chip chip-miss'
+                    }
+                  >
+                    {value === EMPTY_CELL ? '' : value === FREE_CELL ? '★' : value}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <p className="config-help">
-            Digite os números da cartela separados por espaço ou vírgula (faixa atual:{' '}
+            Cartela de papel: digite os números da cartela separados por espaço ou vírgula (faixa atual:{' '}
             <strong>
               {config.minNumber} a {config.maxNumber}
             </strong>

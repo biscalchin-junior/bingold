@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   Trophy,
+  Smartphone,
   Maximize2,
   Minimize2,
   Palette,
@@ -52,6 +53,8 @@ import { BallSpotlight } from './components/BallSpotlight';
 import { BingoBoard } from './components/BingoBoard';
 import { SettingsPanel, type SettingsSection } from './components/SettingsPanel';
 import { CardCheckerModal } from './components/CardCheckerModal';
+import { CardReleaseModal } from './components/CardReleaseModal';
+import { cardsAfterNewRound, loadCards, saveCards, type DigitalCard } from './engine/Cards';
 import { VoiceRecorderModal } from './components/VoiceRecorderModal';
 
 const THEME_STORAGE_KEY = 'bingold_theme_v1';
@@ -140,6 +143,14 @@ export function App() {
   const [fishRequest, setFishRequest] = useState(0);
   const [isCheckerOpen, setIsCheckerOpen] = useState(false);
   const [isRecorderOpen, setIsRecorderOpen] = useState(false);
+  const [isCardsOpen, setIsCardsOpen] = useState(false);
+  const [digitalCards, setDigitalCards] = useState<DigitalCard[]>(() => loadCards());
+  useEffect(() => saveCards(digitalCards), [digitalCards]);
+  /** Depois de começar uma rodada, descarta as cartelas que não valem mais. */
+  const pruneCards = useCallback((previousRound: number) => {
+    const round = engineRef.current!.getState().roundNumber;
+    if (round !== previousRound) setDigitalCards((all) => cardsAfterNewRound(all, round));
+  }, []);
   const [characterModalFocus, setCharacterModalFocus] = useState<CharacterVoiceId>('mickey');
   const [confirmNewRound, setConfirmNewRound] = useState(false);
   const confirmArmedAtRef = useRef(0);
@@ -449,7 +460,7 @@ export function App() {
   // Atalhos de teclado práticos para o operador
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isCheckerOpen || isRecorderOpen) return;
+      if (isCheckerOpen || isRecorderOpen || isCardsOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -469,6 +480,7 @@ export function App() {
   }, [
     isCheckerOpen,
     isRecorderOpen,
+    isCardsOpen,
     handleDrawBall,
     handleRepeatLast,
     handleToggleRepeatAll,
@@ -479,7 +491,9 @@ export function App() {
       stopRepeatAll();
       setIsAutoDraw(false);
       if (requiresReset) {
+        const previousRound = engineRef.current!.getState().roundNumber;
         engineRef.current!.reconfigure(nextConfig);
+        pruneCards(previousRound);
         showToast(
           `Cartela alterada para ${nextConfig.minNumber} a ${nextConfig.maxNumber} (${nextConfig.cardNumbersCount} números).`
         );
@@ -491,7 +505,7 @@ export function App() {
         showToast('Configuração da cartela atualizada!');
       }
     },
-    [stopRepeatAll, showToast]
+    [stopRepeatAll, showToast, pruneCards]
   );
 
   const handleQuickPresetClick = (presetConfig: BingoConfig) => {
@@ -517,7 +531,9 @@ export function App() {
     if (Date.now() - confirmArmedAtRef.current < 800) return;
     stopRepeatAll();
     setIsAutoDraw(false);
+    const previousRound = engineRef.current!.getState().roundNumber;
     engineRef.current!.resetRound();
+    pruneCards(previousRound);
     setConfirmNewRound(false);
     showToast('Nova rodada pronta! Globo embaralhado.');
     void speechRef.current!.playMoment('nova-rodada', speechSettingsRef.current);
@@ -706,6 +722,16 @@ export function App() {
           >
             <Trophy size={18} />
             <span>Conferir</span>
+          </button>
+
+          <button
+            type="button"
+            className="toolbar-btn"
+            onClick={() => setIsCardsOpen(true)}
+            title="Liberar cartelas para os celulares"
+          >
+            <Smartphone size={18} />
+            <span>Cartelas</span>
           </button>
 
           <button
@@ -1018,10 +1044,37 @@ export function App() {
         onActivateMyVoice={handleActivateMyVoice}
       />
 
+      <CardReleaseModal
+        isOpen={isCardsOpen}
+        onClose={() => setIsCardsOpen(false)}
+        config={bingoState.config}
+        round={bingoState.roundNumber}
+        cards={digitalCards}
+        onAddCards={(created) => setDigitalCards((all) => [...all, ...created])}
+      />
+
       <CardCheckerModal
         isOpen={isCheckerOpen}
         onClose={() => setIsCheckerOpen(false)}
         config={bingoState.config}
+        digitalCards={digitalCards}
+        round={bingoState.roundNumber}
+        drawnNumbers={bingoState.drawnBalls.map((b) => b.number)}
+        onDigitalResult={(card, result) => {
+          if (result.full || result.rows.length || result.columns.length) {
+            sfxRef.current!.playBingoFanfare();
+            if (speechSettings.enabled) {
+              const what = result.full ? 'Bingo confirmado' : result.rows.length ? 'Linha confirmada' : 'Coluna confirmada';
+              void speechRef.current!.speakText(`${what}! Parabéns!`, speechSettings);
+            }
+            return;
+          }
+          const cardKey = `${bingoState.roundNumber}:${card.code}`;
+          if (complainedCardRef.current !== cardKey) {
+            complainedCardRef.current = cardKey;
+            void speechRef.current!.playMoment('erro', speechSettings);
+          }
+        }}
         onCheckCard={(nums) => {
           const result = engineRef.current!.checkCard(nums);
           const cardKey = `${bingoState.roundNumber}:${[...nums].sort((a, b) => a - b).join(',')}`;
