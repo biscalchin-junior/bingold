@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+# Trechos de TV (direitos de terceiros) e gravações pessoais: não publicar
+public/sons/
+vozes-originais/
+*.tsbuildinfo
+.claude/
