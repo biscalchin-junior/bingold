@@ -47,6 +47,7 @@ import {
   RandomVoices,
   voiceKey,
 } from './engine';
+import { silvioWinner } from './engine/SilvioBordoes';
 import { useFitScreen } from './hooks/useFitScreen';
 import { BingoGlobe } from './components/BingoGlobe';
 import { BallSpotlight } from './components/BallSpotlight';
@@ -491,7 +492,16 @@ export function App() {
     setWinners((all) => [...all, `${owner || 'Sem nome'} · ${code} · ${outcome.names.join(' e ')}`]);
     sfxRef.current!.playBingoFanfare();
     if (speechSettings.enabled) {
-      void speechRef.current!.speakText(`Bingo! ${owner || 'Temos um ganhador'}. Parabéns!`, speechSettings);
+      const silvio =
+        speechSettings.voiceSource === 'character' &&
+        speechSettings.characterVoiceId === 'silvio' &&
+        speechSettings.silvioBordoes;
+      void speechRef.current!.speakText(
+        silvio
+          ? silvioWinner(owner || 'Meu auditório')
+          : `Bingo! ${owner || 'Temos um ganhador'}. Parabéns!`,
+        speechSettings
+      );
     }
     return outcome;
   });

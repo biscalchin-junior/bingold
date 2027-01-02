@@ -33,11 +33,40 @@ const PHRASES = [
   'É com você, Lombardi!',
   'Rá, rá! Ri, ri!',
   'Bem bolado, bem bolada!',
+  'Valendo um milhão de reais!',
+  'Atenção para a pergunta do milhão!',
+  'Pergunta valendo barras de ouro!',
+  'Essa é pra quem chegou na última pergunta!',
+  'Olha a bolinha do milhão!',
+];
+
+/** Fechos no clima do Show do Milhão, adaptados ao bingo. */
+const ENDINGS = [
+  'Está certo disso?',
+  'Posso conferir a cartela?',
+  'Você pode parar, pular ou pedir ajuda aos universitários!',
+  'Tem na cartela? Qual é a sua resposta?',
+  'Não tem na cartela? Então pula!',
+  'Os universitários já marcaram!',
+  'As placas confirmam!',
+  'Barras de ouro, que valem mais do que dinheiro!',
+  'Na dúvida, peça ajuda às cartas!',
+  'Quem marcar errado perde tudo!',
+  'Quer parar ou quer continuar?',
 ];
 
 /** Frase fixa por número, para o áudio gerado ser reaproveitado do cache offline. */
 export function silvioPhrase(number: number): string {
   return PHRASES[number % PHRASES.length];
+}
+
+export function silvioEnding(number: number): string {
+  return ENDINGS[number % ENDINGS.length];
+}
+
+/** Anúncio do ganhador, como a resposta que vale o prêmio final. */
+export function silvioWinner(name: string): string {
+  return `Certa resposta! ${name}, você acaba de ganhar um milhão em barras de ouro, que valem mais do que dinheiro! Bingo!`;
 }
 
 /** Trecho a tocar antes da bola sorteada, ou null quando aquela bola não leva bordão. */

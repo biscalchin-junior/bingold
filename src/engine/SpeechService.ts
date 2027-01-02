@@ -6,7 +6,7 @@ import { SCOOBY_MOMENTS, scoobyPhrase } from './ScoobyBordoes';
 import { SALSICHA_MOMENTS, salsichaPhrase } from './SalsichaBordoes';
 import { CID_MOMENTS, cidPhrase } from './CidBordoes';
 import { TURMA_BORDOES, turmaPhrase } from './TurmaBordoes';
-import { SILVIO_CLIPS, silvioClipForDraw, silvioPhrase, SILVIO_DRAW_CLIP_MAX_MS, type SilvioMoment } from './SilvioBordoes';
+import { SILVIO_CLIPS, silvioClipForDraw, silvioPhrase, silvioEnding, SILVIO_DRAW_CLIP_MAX_MS, type SilvioMoment } from './SilvioBordoes';
 import {
   CHARACTER_VOICE_MODELS,
   FishAudioEngine,
@@ -801,7 +801,7 @@ export class SpeechService {
     const silvioVoice =
       settings.voiceSource === 'character' && settings.characterVoiceId === 'silvio';
     return silvioVoice && settings.silvioBordoes && !this.drawClip(ball, settings)
-      ? `${silvioPhrase(ball.number)} ${announcement}`
+      ? `${silvioPhrase(ball.number)} ${announcement} ${silvioEnding(ball.number)}`
       : announcement;
   }
 
